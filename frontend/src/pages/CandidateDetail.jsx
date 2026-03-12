@@ -1,14 +1,9 @@
-import { useEffect, useState, useRef } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import {
-  ArrowLeft, ExternalLink, MapPin, BookOpen, Award,
-  Folder, Briefcase, Star, Zap, Copy, Check,
-  TrendingUp, Clock, DollarSign, ChevronRight,
-} from "lucide-react";
-import { getCandidate } from "../services/api";
+import { Link } from "react-router-dom";
+import { ExternalLink, Trash2, ChevronLeft, ChevronRight, Eye, Users, Briefcase } from "lucide-react";
+import { useState } from "react";
 
-/* ─── Helpers ───────────────────────────────────────────────────────────────── */
 const SKILL_COLORS = ["skill-blue","skill-purple","skill-green","skill-orange","skill-pink"];
+
 const AVATAR_GRADIENTS = [
   "linear-gradient(135deg,#6366f1,#8b5cf6)",
   "linear-gradient(135deg,#06b6d4,#6366f1)",
@@ -16,527 +11,464 @@ const AVATAR_GRADIENTS = [
   "linear-gradient(135deg,#f59e0b,#ef4444)",
   "linear-gradient(135deg,#ec4899,#8b5cf6)",
 ];
-function avatarGradient(name = "") {
-  return AVATAR_GRADIENTS[name.charCodeAt(0) % AVATAR_GRADIENTS.length];
-}
-function initials(name = "") {
-  return name.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase() || "?";
-}
 
-/* ─── Animated Ring ─────────────────────────────────────────────────────────── */
-function ScoreRing({ score = 0, size = 96, stroke = 8 }) {
-  const [progress, setProgress] = useState(0);
-  const r = (size - stroke) / 2;
-  const circ = 2 * Math.PI * r;
-  const color = score >= 80 ? "#22c55e" : score >= 60 ? "#6366f1" : score >= 40 ? "#f59e0b" : "#ef4444";
+function avatarGrad(name = "") { return AVATAR_GRADIENTS[name.charCodeAt(0) % AVATAR_GRADIENTS.length]; }
+function initials(name = "") { return name.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase() || "?"; }
+function expLabel(y) { return y >= 8 ? "Senior" : y >= 3 ? "Mid" : "Junior"; }
+function expColor(y) { return y >= 8 ? "#10b981" : y >= 3 ? "#6366f1" : "#f59e0b"; }
 
-  useEffect(() => {
-    const t = setTimeout(() => setProgress(score), 200);
-    return () => clearTimeout(t);
-  }, [score]);
-
-  return (
-    <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
-      <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke} />
-        <circle
-          cx={size/2} cy={size/2} r={r} fill="none"
-          stroke={color} strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={circ}
-          strokeDashoffset={circ - (circ * progress) / 100}
-          style={{ transition: "stroke-dashoffset 1.2s cubic-bezier(0.4,0,0.2,1)", filter: `drop-shadow(0 0 6px ${color}88)` }}
-        />
-      </svg>
-      <div style={{
-        position: "absolute", inset: 0,
-        display: "flex", flexDirection: "column",
-        alignItems: "center", justifyContent: "center",
-      }}>
-        <span style={{
-          fontSize: 20, fontWeight: 800, color,
-          fontFamily: "'Syne', sans-serif", lineHeight: 1,
-        }}>{progress}</span>
-        <span style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 1 }}>/ 100</span>
-      </div>
-    </div>
-  );
-}
-
-/* ─── Animated Progress Bar ─────────────────────────────────────────────────── */
-function ProgressBar({ label, value, max = 100, color, delay = 0 }) {
-  const [w, setW] = useState(0);
-  const pct = Math.round((value / max) * 100);
-  useEffect(() => {
-    const t = setTimeout(() => setW(pct), 300 + delay);
-    return () => clearTimeout(t);
-  }, [pct, delay]);
-
-  return (
-    <div>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-        <span style={{ fontSize: 12, color: "var(--text-secondary)", textTransform: "capitalize" }}>{label}</span>
-        <span style={{ fontSize: 12, fontWeight: 700, color }}>{pct}%</span>
-      </div>
-      <div style={{ height: 6, background: "var(--border)", borderRadius: 99, overflow: "hidden" }}>
-        <div style={{
-          height: "100%", borderRadius: 99,
-          width: `${w}%`, background: color,
-          boxShadow: `0 0 8px ${color}66`,
-          transition: "width 0.8s cubic-bezier(0.4,0,0.2,1)",
-        }} />
-      </div>
-    </div>
-  );
-}
-
-/* ─── Copy Button ───────────────────────────────────────────────────────────── */
-function CopyBtn({ text }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    navigator.clipboard.writeText(text).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-  return (
-    <button onClick={copy} title="Copy" style={{
-      background: "none", border: "none", cursor: "pointer",
-      color: copied ? "#22c55e" : "var(--text-muted)",
-      display: "inline-flex", alignItems: "center", padding: 0, marginLeft: 4,
-    }}>
-      {copied ? <Check size={11} /> : <Copy size={11} />}
-    </button>
-  );
-}
-
-/* ─── Tab Bar ───────────────────────────────────────────────────────────────── */
-const TABS = ["Overview", "Skills", "Credentials", "Match Info"];
-
-function TabBar({ active, onChange }) {
+/* ─── Avatar ─────────────────────────────────────────────────────────────────── */
+function Avatar({ name, size = 36 }) {
   return (
     <div style={{
-      display: "flex", gap: 2,
-      background: "var(--card-bg)",
-      border: "1px solid var(--border)",
-      backdropFilter: "blur(12px)",
-      borderRadius: 14, padding: 4,
-      overflowX: "auto",
+      width: size, height: size, borderRadius: size * 0.28, flexShrink: 0,
+      display: "flex", alignItems: "center", justifyContent: "center",
+      background: avatarGrad(name), color: "#fff",
+      fontSize: size * 0.35, fontWeight: 800, fontFamily: "'Syne', sans-serif",
+      boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
     }}>
-      {TABS.map(tab => (
-        <button
-          key={tab}
-          onClick={() => onChange(tab)}
-          style={{
-            padding: "7px 16px", borderRadius: 10, border: "none",
-            fontFamily: "'DM Sans', sans-serif", fontSize: 13, fontWeight: active === tab ? 600 : 500,
-            cursor: "pointer", whiteSpace: "nowrap", transition: "all 0.2s",
-            background: active === tab ? "var(--accent-gradient)" : "transparent",
-            color: active === tab ? "#fff" : "var(--text-muted)",
-            boxShadow: active === tab ? "0 2px 12px var(--accent-glow)" : "none",
-          }}
-        >
-          {tab}
-        </button>
-      ))}
+      {initials(name)}
     </div>
   );
 }
 
-/* ─── Info Pill ─────────────────────────────────────────────────────────────── */
-function InfoPill({ icon: Icon, label, value, color = "var(--accent)" }) {
+/* ─── Exp Badge ──────────────────────────────────────────────────────────────── */
+function ExpBadge({ years }) {
+  const color = expColor(years);
   return (
-    <div style={{
-      display: "flex", alignItems: "center", gap: 10,
-      padding: "12px 16px", borderRadius: 12,
-      background: "var(--card-bg)", border: "1px solid var(--glass-border)",
-      backdropFilter: "blur(12px)", flex: 1, minWidth: 140,
+    <span style={{
+      fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 99,
+      background: color + "18", color, border: `1px solid ${color}33`,
+      fontFamily: "'Syne', sans-serif", whiteSpace: "nowrap",
     }}>
-      <div style={{
-        width: 34, height: 34, borderRadius: 10, flexShrink: 0,
-        display: "flex", alignItems: "center", justifyContent: "center",
-        background: color + "22",
-      }}>
-        <Icon size={15} style={{ color }} />
-      </div>
-      <div>
-        <p style={{ fontSize: 10, color: "var(--text-muted)", margin: 0, textTransform: "uppercase", letterSpacing: "0.06em", fontFamily: "'Syne', sans-serif" }}>{label}</p>
-        <p style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", margin: "1px 0 0", fontFamily: "'Syne', sans-serif" }}>{value}</p>
-      </div>
-    </div>
+      {expLabel(years)}
+    </span>
   );
 }
 
-/* ─── Section Title ─────────────────────────────────────────────────────────── */
-function SectionTitle({ children }) {
+/* ─── Skeleton Row ────────────────────────────────────────────────────────────── */
+function SkeletonRow() {
   return (
-    <p style={{
-      fontSize: 10, fontWeight: 700, textTransform: "uppercase",
-      letterSpacing: "0.1em", color: "var(--text-muted)",
-      fontFamily: "'Syne', sans-serif", marginBottom: 14,
-    }}>{children}</p>
-  );
-}
-
-/* ─── Card Block ────────────────────────────────────────────────────────────── */
-function Block({ children, style }) {
-  return (
-    <div className="card" style={{ padding: "20px 22px", ...style }}>
-      {children}
-    </div>
-  );
-}
-
-/* ─── Fade In Wrapper ───────────────────────────────────────────────────────── */
-function FadeIn({ children, delay = 0 }) {
-  const [vis, setVis] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setVis(true), delay); return () => clearTimeout(t); }, [delay]);
-  return (
-    <div style={{
-      opacity: vis ? 1 : 0,
-      transform: vis ? "translateY(0)" : "translateY(14px)",
-      transition: "opacity 0.45s ease, transform 0.45s ease",
-    }}>
-      {children}
-    </div>
-  );
-}
-
-/* ─── Main Component ────────────────────────────────────────────────────────── */
-export default function CandidateDetail() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const [candidate, setCandidate] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState("Overview");
-
-  useEffect(() => {
-    getCandidate(id)
-      .then(setCandidate)
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  /* ── Loading ── */
-  if (loading) {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: 280, gap: 14 }}>
-        <div className="loading-spinner" />
-        <p style={{ color: "var(--text-muted)", fontSize: 13 }}>Loading candidate…</p>
-      </div>
-    );
-  }
-
-  /* ── Not found ── */
-  if (!candidate) {
-    return (
-      <div className="card" style={{ padding: 48, textAlign: "center", maxWidth: 400, margin: "40px auto" }}>
-        <div style={{ fontSize: 40, marginBottom: 12 }}>🕵️</div>
-        <p style={{ color: "var(--text-primary)", fontWeight: 700, fontFamily: "'Syne', sans-serif", fontSize: 16 }}>
-          Candidate not found
-        </p>
-        <p style={{ color: "var(--text-muted)", fontSize: 13, marginTop: 6, marginBottom: 20 }}>
-          This profile may have been removed or the link is invalid.
-        </p>
-        <button onClick={() => navigate("/candidates")} className="btn-primary">
-          <ArrowLeft size={14} /> Back to Candidates
-        </button>
-      </div>
-    );
-  }
-
-  const grad = avatarGradient(candidate.name);
-  const expScore = Math.min((candidate.experience_years / 15) * 100, 100);
-  const skillScore = Math.min((candidate.skills?.length || 0) * 8, 100);
-  const certScore  = Math.min((candidate.certifications?.length || 0) * 25, 100);
-  const projScore  = Math.min((candidate.projects?.length || 0) * 20, 100);
-  const overallScore = Math.round((expScore * 0.3 + skillScore * 0.4 + certScore * 0.15 + projScore * 0.15));
-
-  return (
-    <div style={{ maxWidth: 860, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 }}>
-
-      {/* ── Breadcrumb ── */}
-      <FadeIn delay={0}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Link
-            to="/candidates"
-            style={{
-              display: "inline-flex", alignItems: "center", gap: 6,
-              fontSize: 13, color: "var(--text-muted)", textDecoration: "none",
-              padding: "6px 10px", borderRadius: 8,
-              background: "var(--card-bg)", border: "1px solid var(--border)",
-              transition: "color 0.2s",
-            }}
-            onMouseEnter={e => e.currentTarget.style.color = "var(--text-primary)"}
-            onMouseLeave={e => e.currentTarget.style.color = "var(--text-muted)"}
-          >
-            <ArrowLeft size={13} /> Candidates
-          </Link>
-          <ChevronRight size={13} style={{ color: "var(--text-muted)" }} />
-          <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{candidate.name}</span>
-        </div>
-      </FadeIn>
-
-      {/* ── Hero Card ── */}
-      <FadeIn delay={60}>
-        <div className="card" style={{
-          padding: "28px 28px 24px",
-          background: "var(--card-bg)",
-          overflow: "hidden", position: "relative",
-        }}>
-          {/* bg glow */}
+    <tr>
+      {[40, 160, 200, 80, 100, 100, 70].map((w, i) => (
+        <td key={i} style={{ padding: "14px 16px" }}>
           <div style={{
-            position: "absolute", top: -40, right: -40,
-            width: 200, height: 200, borderRadius: "50%",
-            background: "var(--accent)", filter: "blur(60px)", opacity: 0.08,
-            pointerEvents: "none",
+            height: 12, borderRadius: 6, width: w,
+            background: "var(--border)",
+            animation: "shimmer 1.4s ease-in-out infinite",
           }} />
-
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 20, flexWrap: "wrap", position: "relative" }}>
-            {/* Avatar */}
-            <div style={{
-              width: 72, height: 72, borderRadius: 20, flexShrink: 0,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              background: grad, color: "#fff",
-              fontSize: 26, fontWeight: 800, fontFamily: "'Syne', sans-serif",
-              boxShadow: "0 8px 24px rgba(0,0,0,0.3)",
-              border: "3px solid rgba(255,255,255,0.12)",
-            }}>
-              {initials(candidate.name)}
-            </div>
-
-            {/* Info */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <h1 style={{
-                  fontSize: 22, fontWeight: 800, color: "var(--text-primary)",
-                  fontFamily: "'Syne', sans-serif", margin: 0,
-                }}>
-                  {candidate.name}
-                </h1>
-                <span style={{
-                  fontSize: 10, fontWeight: 700, padding: "3px 10px",
-                  borderRadius: 99, background: "rgba(99,102,241,0.18)",
-                  color: "var(--accent)", border: "1px solid rgba(99,102,241,0.3)",
-                  fontFamily: "'Syne', sans-serif", letterSpacing: "0.05em",
-                }}>
-                  {candidate.experience_years >= 8 ? "Senior" : candidate.experience_years >= 3 ? "Mid-Level" : "Junior"}
-                </span>
-              </div>
-
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", marginTop: 10 }}>
-                {[
-                  { icon: MapPin,    val: candidate.location || "Location N/A" },
-                  { icon: BookOpen,  val: candidate.education || "Education N/A" },
-                  { icon: Briefcase, val: `${candidate.experience_years} yrs experience` },
-                ].map(({ icon: Icon, val }) => (
-                  <span key={val} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--text-muted)" }}>
-                    <Icon size={12} /> {val}
-                  </span>
-                ))}
-              </div>
-
-              {candidate.linkedin_url && (
-                <a
-                  href={candidate.linkedin_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    display: "inline-flex", alignItems: "center", gap: 5,
-                    fontSize: 12, color: "#60a5fa", textDecoration: "none",
-                    marginTop: 8,
-                  }}
-                >
-                  <ExternalLink size={12} /> LinkedIn Profile
-                </a>
-              )}
-            </div>
-
-            {/* Score Ring */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-              <ScoreRing score={overallScore} size={88} stroke={7} />
-              <span style={{ fontSize: 10, color: "var(--text-muted)", textAlign: "center" }}>Profile Score</span>
-            </div>
-          </div>
-
-          {/* Info Pills row */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 20 }}>
-            <InfoPill icon={Clock}       label="Experience"  value={`${candidate.experience_years} yrs`}   color="#6366f1" />
-            <InfoPill icon={Star}        label="Skills"      value={`${candidate.skills?.length || 0} listed`} color="#8b5cf6" />
-            <InfoPill icon={Award}       label="Certs"       value={`${candidate.certifications?.length || 0} earned`}  color="#06b6d4" />
-            {candidate.salary_expectation_lpa && (
-              <InfoPill icon={DollarSign} label="Expected CTC" value={`₹${candidate.salary_expectation_lpa} LPA`} color="#10b981" />
-            )}
-          </div>
-        </div>
-      </FadeIn>
-
-      {/* ── Tabs ── */}
-      <FadeIn delay={120}>
-        <TabBar active={tab} onChange={setTab} />
-      </FadeIn>
-
-      {/* ── Tab Content ── */}
-      {tab === "Overview" && (
-        <FadeIn delay={50}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-
-            {/* Profile strength bars */}
-            <Block>
-              <SectionTitle>Profile Strength</SectionTitle>
-              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <ProgressBar label="Experience"     value={expScore}   color="#6366f1" delay={0}   />
-                <ProgressBar label="Skills Breadth" value={skillScore} color="#8b5cf6" delay={80}  />
-                <ProgressBar label="Certifications" value={certScore}  color="#06b6d4" delay={160} />
-                <ProgressBar label="Projects"       value={projScore}  color="#10b981" delay={240} />
-              </div>
-            </Block>
-
-            {/* Quick skills preview */}
-            <Block>
-              <SectionTitle>Top Skills</SectionTitle>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {(candidate.skills || []).slice(0, 10).map((s, i) => (
-                  <span key={s} className={`skill-badge ${SKILL_COLORS[i % 5]}`}>{s}</span>
-                ))}
-                {(candidate.skills?.length || 0) > 10 && (
-                  <button
-                    onClick={() => setTab("Skills")}
-                    style={{
-                      fontSize: 11, padding: "3px 10px", borderRadius: 99,
-                      background: "var(--border)", color: "var(--text-muted)",
-                      border: "none", cursor: "pointer",
-                    }}
-                  >
-                    +{candidate.skills.length - 10} more
-                  </button>
-                )}
-                {!candidate.skills?.length && (
-                  <p style={{ fontSize: 13, color: "var(--text-muted)" }}>No skills listed</p>
-                )}
-              </div>
-            </Block>
-          </div>
-        </FadeIn>
-      )}
-
-      {tab === "Skills" && (
-        <FadeIn delay={50}>
-          <Block>
-            <SectionTitle>All Skills ({candidate.skills?.length || 0})</SectionTitle>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {(candidate.skills || []).map((s, i) => (
-                <span key={s} className={`skill-badge ${SKILL_COLORS[i % 5]}`}
-                  style={{ animation: `fadeSlideIn 0.3s ease ${i * 30}ms both` }}>
-                  {s}
-                </span>
-              ))}
-              {!candidate.skills?.length && (
-                <p style={{ fontSize: 13, color: "var(--text-muted)" }}>No skills listed</p>
-              )}
-            </div>
-          </Block>
-        </FadeIn>
-      )}
-
-      {tab === "Credentials" && (
-        <FadeIn delay={50}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
-            {/* Certifications */}
-            <Block>
-              <SectionTitle>Certifications ({candidate.certifications?.length || 0})</SectionTitle>
-              {candidate.certifications?.length > 0 ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  {candidate.certifications.map((c, i) => (
-                    <div key={c} style={{
-                      display: "flex", alignItems: "center", gap: 10,
-                      padding: "10px 12px", borderRadius: 10,
-                      background: "var(--card-hover)", border: "1px solid var(--border)",
-                      animation: `fadeSlideIn 0.3s ease ${i * 60}ms both`,
-                    }}>
-                      <div style={{
-                        width: 30, height: 30, borderRadius: 8, flexShrink: 0,
-                        display: "flex", alignItems: "center", justifyContent: "center",
-                        background: "rgba(99,102,241,0.15)",
-                      }}>
-                        <Award size={14} style={{ color: "var(--accent)" }} />
-                      </div>
-                      <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{c}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p style={{ fontSize: 13, color: "var(--text-muted)" }}>No certifications listed</p>
-              )}
-            </Block>
-
-            {/* Projects */}
-            <Block>
-              <SectionTitle>Projects ({candidate.projects?.length || 0})</SectionTitle>
-              {candidate.projects?.length > 0 ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  {candidate.projects.map((p, i) => (
-                    <div key={p} style={{
-                      display: "flex", alignItems: "center", gap: 10,
-                      padding: "10px 12px", borderRadius: 10,
-                      background: "var(--card-hover)", border: "1px solid var(--border)",
-                      animation: `fadeSlideIn 0.3s ease ${i * 60}ms both`,
-                    }}>
-                      <div style={{
-                        width: 30, height: 30, borderRadius: 8, flexShrink: 0,
-                        display: "flex", alignItems: "center", justifyContent: "center",
-                        background: "rgba(139,92,246,0.15)",
-                      }}>
-                        <Folder size={14} style={{ color: "#8b5cf6" }} />
-                      </div>
-                      <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{p}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p style={{ fontSize: 13, color: "var(--text-muted)" }}>No projects listed</p>
-              )}
-            </Block>
-          </div>
-        </FadeIn>
-      )}
-
-      {tab === "Match Info" && (
-        <FadeIn delay={50}>
-          <Block>
-            <SectionTitle>AI Match Engine</SectionTitle>
-            <div style={{
-              display: "flex", flexDirection: "column", alignItems: "center",
-              gap: 16, padding: "24px 0",
-            }}>
-              <div style={{
-                width: 60, height: 60, borderRadius: 16,
-                display: "flex", alignItems: "center", justifyContent: "center",
-                background: "rgba(99,102,241,0.15)",
-              }}>
-                <Zap size={28} style={{ color: "var(--accent)" }} />
-              </div>
-              <div style={{ textAlign: "center", maxWidth: 340 }}>
-                <p style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", fontFamily: "'Syne', sans-serif", margin: 0 }}>
-                  Run matching to see {candidate.name.split(" ")[0]}'s scores
-                </p>
-                <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 8, lineHeight: 1.6 }}>
-                  Select a job role and run the AI match engine to get a detailed score breakdown for skills, experience, certifications and more.
-                </p>
-              </div>
-              <Link to="/matching" className="btn-primary">
-                <Zap size={14} /> Go to Matching
-              </Link>
-            </div>
-          </Block>
-        </FadeIn>
-      )}
-
+        </td>
+      ))}
       <style>{`
-        @keyframes fadeSlideIn {
-          from { opacity: 0; transform: translateY(6px); }
-          to   { opacity: 1; transform: translateY(0); }
+        @keyframes shimmer {
+          0%, 100% { opacity: 0.4; } 50% { opacity: 0.9; }
         }
       `}</style>
+    </tr>
+  );
+}
+
+/* ─── Grid Card ──────────────────────────────────────────────────────────────── */
+function CandidateCard({ c, onDelete, delay }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        background: "var(--card-bg)", border: `1px solid ${hovered ? "var(--accent)" : "var(--glass-border)"}`,
+        borderRadius: 16, padding: "18px",
+        backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
+        boxShadow: hovered ? "0 8px 30px rgba(99,102,241,0.2)" : "var(--shadow-card)",
+        transition: "all 0.25s ease",
+        transform: hovered ? "translateY(-3px)" : "none",
+        cursor: "default",
+        animation: `cardIn 0.35s ease ${delay}ms both`,
+      }}
+    >
+      {/* Top row */}
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
+        <Avatar name={c.name} size={42} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <Link
+              to={`/candidate/${c.id}`}
+              style={{
+                fontSize: 14, fontWeight: 700, color: "var(--text-primary)",
+                textDecoration: "none", fontFamily: "'Syne', sans-serif",
+              }}
+              onMouseEnter={e => e.target.style.color = "var(--accent)"}
+              onMouseLeave={e => e.target.style.color = "var(--text-primary)"}
+            >
+              {c.name}
+            </Link>
+            {c.linkedin_url && (
+              <a href={c.linkedin_url} target="_blank" rel="noopener noreferrer"
+                style={{ color: "#60a5fa", display: "flex" }}>
+                <ExternalLink size={11} />
+              </a>
+            )}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+            <ExpBadge years={c.experience_years} />
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{c.experience_years}y exp</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Skills */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 12 }}>
+        {(c.skills || []).slice(0, 5).map((s, i) => (
+          <span key={s} className={`skill-badge ${SKILL_COLORS[i % 5]}`} style={{ fontSize: 10 }}>{s}</span>
+        ))}
+        {c.skills?.length > 5 && (
+          <span className="skill-badge skill-gray" style={{ fontSize: 10 }}>+{c.skills.length - 5}</span>
+        )}
+      </div>
+
+      {/* Meta */}
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+        {c.location && (
+          <span style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 3 }}>
+            📍 {c.location}
+          </span>
+        )}
+        {c.education && (
+          <span style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 3 }}>
+            🎓 {c.education}
+          </span>
+        )}
+      </div>
+
+      {/* Actions */}
+      <div style={{ display: "flex", gap: 6, borderTop: "1px solid var(--border-subtle)", paddingTop: 12 }}>
+        <Link
+          to={`/candidate/${c.id}`}
+          style={{
+            flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
+            padding: "7px", borderRadius: 9,
+            background: "rgba(99,102,241,0.12)", border: "1px solid rgba(99,102,241,0.2)",
+            color: "var(--accent)", fontSize: 12, fontWeight: 600, textDecoration: "none",
+            transition: "all 0.15s",
+          }}
+          onMouseEnter={e => e.currentTarget.style.background = "rgba(99,102,241,0.22)"}
+          onMouseLeave={e => e.currentTarget.style.background = "rgba(99,102,241,0.12)"}
+        >
+          <Eye size={12} /> View
+        </Link>
+        {onDelete && (
+          <button
+            onClick={() => onDelete(c.id)}
+            style={{
+              width: 32, height: 32, borderRadius: 9, flexShrink: 0,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)",
+              color: "#ef4444", cursor: "pointer", transition: "all 0.15s",
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = "rgba(239,68,68,0.18)"}
+            onMouseLeave={e => e.currentTarget.style.background = "rgba(239,68,68,0.08)"}
+          >
+            <Trash2 size={12} />
+          </button>
+        )}
+      </div>
     </div>
+  );
+}
+
+/* ─── Empty State ─────────────────────────────────────────────────────────────── */
+function EmptyState() {
+  return (
+    <div style={{
+      display: "flex", flexDirection: "column", alignItems: "center",
+      justifyContent: "center", padding: "60px 20px", gap: 14,
+    }}>
+      <div style={{
+        width: 64, height: 64, borderRadius: 18,
+        display: "flex", alignItems: "center", justifyContent: "center",
+        background: "var(--card-hover)",
+      }}>
+        <Users size={28} style={{ color: "var(--text-muted)" }} />
+      </div>
+      <p style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", fontFamily: "'Syne', sans-serif", margin: 0 }}>
+        No candidates found
+      </p>
+      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, textAlign: "center", maxWidth: 280, lineHeight: 1.6 }}>
+        Try adjusting your filters or upload a dataset to get started.
+      </p>
+    </div>
+  );
+}
+
+/* ─── Pagination ─────────────────────────────────────────────────────────────── */
+function Pagination({ page, pages, total, onPageChange }) {
+  const start = (page - 1) * 20 + 1;
+  const end   = Math.min(page * 20, total);
+
+  const pageNums = () => {
+    const arr = [];
+    const range = (a, b) => { for (let i = a; i <= b; i++) arr.push(i); };
+    if (pages <= 7) { range(1, pages); }
+    else if (page <= 4) { range(1, 5); arr.push("…"); arr.push(pages); }
+    else if (page >= pages - 3) { arr.push(1); arr.push("…"); range(pages - 4, pages); }
+    else { arr.push(1); arr.push("…"); range(page - 1, page + 1); arr.push("…"); arr.push(pages); }
+    return arr;
+  };
+
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", justifyContent: "space-between",
+      padding: "12px 16px", borderTop: "1px solid var(--border)", flexWrap: "wrap", gap: 8,
+    }}>
+      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+        Showing <strong style={{ color: "var(--text-secondary)" }}>{start}–{end}</strong> of{" "}
+        <strong style={{ color: "var(--text-secondary)" }}>{total.toLocaleString()}</strong>
+      </span>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+        <button
+          onClick={() => onPageChange(page - 1)} disabled={page <= 1}
+          style={{
+            width: 32, height: 32, borderRadius: 8,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            background: "var(--card-hover)", border: "1px solid var(--border)",
+            color: "var(--text-muted)", cursor: page <= 1 ? "not-allowed" : "pointer",
+            opacity: page <= 1 ? 0.35 : 1, transition: "all 0.15s",
+          }}
+        >
+          <ChevronLeft size={14} />
+        </button>
+
+        {pageNums().map((n, i) => (
+          <button
+            key={i}
+            onClick={() => typeof n === "number" && onPageChange(n)}
+            disabled={n === "…"}
+            style={{
+              minWidth: 32, height: 32, borderRadius: 8, padding: "0 4px",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              background: n === page ? "var(--accent-gradient)" : "var(--card-hover)",
+              border: `1px solid ${n === page ? "transparent" : "var(--border)"}`,
+              color: n === page ? "#fff" : n === "…" ? "var(--text-muted)" : "var(--text-secondary)",
+              cursor: n === "…" ? "default" : "pointer",
+              fontSize: 12, fontWeight: n === page ? 700 : 500,
+              boxShadow: n === page ? "0 2px 8px var(--accent-glow)" : "none",
+              transition: "all 0.15s",
+            }}
+          >
+            {n}
+          </button>
+        ))}
+
+        <button
+          onClick={() => onPageChange(page + 1)} disabled={page >= pages}
+          style={{
+            width: 32, height: 32, borderRadius: 8,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            background: "var(--card-hover)", border: "1px solid var(--border)",
+            color: "var(--text-muted)", cursor: page >= pages ? "not-allowed" : "pointer",
+            opacity: page >= pages ? 0.35 : 1, transition: "all 0.15s",
+          }}
+        >
+          <ChevronRight size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── CandidateTable ──────────────────────────────────────────────────────────── */
+export default function CandidateTable({ candidates, total, page, pages, onPageChange, onDelete, loading, view = "table" }) {
+
+  /* ── Grid View ── */
+  if (view === "grid") {
+    return (
+      <div>
+        {loading ? (
+          <div style={{
+            display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14,
+          }}>
+            {Array(8).fill(0).map((_, i) => (
+              <div key={i} style={{
+                height: 200, borderRadius: 16,
+                background: "var(--card-bg)", border: "1px solid var(--border)",
+                animation: "shimmer 1.4s ease-in-out infinite",
+              }} />
+            ))}
+          </div>
+        ) : !candidates?.length ? (
+          <div className="card"><EmptyState /></div>
+        ) : (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
+              {candidates.map((c, i) => (
+                <CandidateCard key={c.id || i} c={c} onDelete={onDelete} delay={i * 40} />
+              ))}
+            </div>
+            {pages > 1 && (
+              <div className="card" style={{ marginTop: 14 }}>
+                <Pagination page={page} pages={pages} total={total} onPageChange={onPageChange} />
+              </div>
+            )}
+          </>
+        )}
+        <style>{`
+          @keyframes cardIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+          @keyframes shimmer { 0%,100% { opacity:.4; } 50% { opacity:.8; } }
+        `}</style>
+      </div>
+    );
+  }
+
+  /* ── Table View ── */
+  return (
+    <div className="card" style={{ overflow: "hidden" }}>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead>
+            <tr style={{ borderBottom: "1px solid var(--border)" }}>
+              {["", "Candidate", "Skills", "Level", "Education", "Location", "Actions"].map(h => (
+                <th key={h} style={{
+                  padding: "12px 16px", textAlign: "left",
+                  fontSize: 10, fontWeight: 700, textTransform: "uppercase",
+                  letterSpacing: "0.08em", color: "var(--text-muted)",
+                  fontFamily: "'Syne', sans-serif", whiteSpace: "nowrap",
+                  background: "var(--card-hover)",
+                }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {loading
+              ? Array(8).fill(0).map((_, i) => <SkeletonRow key={i} />)
+              : !candidates?.length
+                ? <tr><td colSpan={7}><EmptyState /></td></tr>
+                : candidates.map((c, rowIdx) => <TableRow key={c.id || rowIdx} c={c} onDelete={onDelete} index={rowIdx} />)
+            }
+          </tbody>
+        </table>
+      </div>
+
+      {!loading && candidates?.length > 0 && pages > 1 && (
+        <Pagination page={page} pages={pages} total={total} onPageChange={onPageChange} />
+      )}
+    </div>
+  );
+}
+
+/* ─── Table Row ──────────────────────────────────────────────────────────────── */
+function TableRow({ c, onDelete, index }) {
+  const [hovered, setHovered] = useState(false);
+
+  return (
+    <tr
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        borderBottom: "1px solid var(--border-subtle)",
+        background: hovered ? "var(--card-hover)" : "transparent",
+        transition: "background 0.15s",
+        animation: `rowIn 0.3s ease ${index * 30}ms both`,
+      }}
+    >
+      {/* Avatar */}
+      <td style={{ padding: "10px 12px 10px 16px", width: 44 }}>
+        <Avatar name={c.name} size={34} />
+      </td>
+
+      {/* Name */}
+      <td style={{ padding: "10px 16px", minWidth: 140 }}>
+        <div>
+          <Link
+            to={`/candidate/${c.id}`}
+            style={{
+              fontWeight: 600, color: "var(--text-primary)",
+              textDecoration: "none", fontFamily: "'Syne', sans-serif", fontSize: 13,
+              transition: "color 0.15s",
+            }}
+            onMouseEnter={e => e.target.style.color = "var(--accent)"}
+            onMouseLeave={e => e.target.style.color = "var(--text-primary)"}
+          >
+            {c.name}
+          </Link>
+          {c.linkedin_url && (
+            <a href={c.linkedin_url} target="_blank" rel="noopener noreferrer"
+              style={{ marginLeft: 6, color: "#60a5fa", display: "inline-flex", verticalAlign: "middle" }}>
+              <ExternalLink size={10} />
+            </a>
+          )}
+          {c.salary_expectation_lpa && (
+            <p style={{ fontSize: 10, color: "var(--text-muted)", margin: "2px 0 0" }}>
+              ₹{c.salary_expectation_lpa} LPA
+            </p>
+          )}
+        </div>
+      </td>
+
+      {/* Skills */}
+      <td style={{ padding: "10px 16px", maxWidth: 240 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+          {(c.skills || []).slice(0, 3).map((s, i) => (
+            <span key={s} className={`skill-badge ${SKILL_COLORS[i % 5]}`} style={{ fontSize: 10 }}>{s}</span>
+          ))}
+          {c.skills?.length > 3 && (
+            <span className="skill-badge skill-gray" style={{ fontSize: 10 }}>+{c.skills.length - 3}</span>
+          )}
+        </div>
+      </td>
+
+      {/* Level */}
+      <td style={{ padding: "10px 16px", whiteSpace: "nowrap" }}>
+        <ExpBadge years={c.experience_years ?? 0} />
+        <p style={{ fontSize: 10, color: "var(--text-muted)", margin: "3px 0 0" }}>
+          {c.experience_years ?? 0}y
+        </p>
+      </td>
+
+      {/* Education */}
+      <td style={{ padding: "10px 16px", maxWidth: 140 }}>
+        <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{c.education || "—"}</span>
+      </td>
+
+      {/* Location */}
+      <td style={{ padding: "10px 16px" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{c.location || "—"}</span>
+      </td>
+
+      {/* Actions */}
+      <td style={{ padding: "10px 16px", whiteSpace: "nowrap" }}>
+        <div style={{ display: "flex", gap: 6 }}>
+          <Link to={`/candidate/${c.id}`}>
+            <button style={{
+              display: "flex", alignItems: "center", gap: 4,
+              padding: "5px 10px", borderRadius: 8,
+              background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.2)",
+              color: "var(--accent)", fontSize: 11, fontWeight: 600, cursor: "pointer",
+              transition: "background 0.15s",
+            }}
+              onMouseEnter={e => e.currentTarget.style.background = "rgba(99,102,241,0.2)"}
+              onMouseLeave={e => e.currentTarget.style.background = "rgba(99,102,241,0.1)"}
+            >
+              <Eye size={11} /> View
+            </button>
+          </Link>
+          {onDelete && (
+            <button
+              onClick={() => onDelete(c.id)}
+              style={{
+                width: 28, height: 28, borderRadius: 8,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.15)",
+                color: "#ef4444", cursor: "pointer", transition: "background 0.15s",
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = "rgba(239,68,68,0.18)"}
+              onMouseLeave={e => e.currentTarget.style.background = "rgba(239,68,68,0.08)"}
+            >
+              <Trash2 size={11} />
+            </button>
+          )}
+        </div>
+      </td>
+    </tr>
   );
 }

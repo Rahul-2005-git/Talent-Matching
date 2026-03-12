@@ -1,409 +1,477 @@
-import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Eye, Zap, ChevronDown, ChevronUp, Search, SlidersHorizontal } from "lucide-react";
+import { Trophy, Medal, Award, Eye, ChevronDown, ChevronUp, ArrowUpDown, Zap } from "lucide-react";
+import { useState, useEffect } from "react";
 
-/* ─── Score helpers ─── */
-function scoreTheme(s) {
-  if (s >= 80) return { label:"Excellent", text:"#059669", bg:"#f0fdf4", border:"#bbf7d0", bar:"linear-gradient(90deg,#22c55e,#16a34a)" };
-  if (s >= 60) return { label:"Good",      text:"#2563eb", bg:"#eff6ff", border:"#bfdbfe", bar:"linear-gradient(90deg,#3b82f6,#2563eb)" };
-  if (s >= 40) return { label:"Fair",      text:"#b45309", bg:"#fffbeb", border:"#fde68a", bar:"linear-gradient(90deg,#f59e0b,#d97706)" };
-  return               { label:"Weak",     text:"#e11d48", bg:"#fff1f2", border:"#fecdd3", bar:"linear-gradient(90deg,#f43f5e,#e11d48)" };
+/* ─── Helpers ───────────────────────────────────────────────────────────────── */
+const SKILL_COLORS = ["skill-blue","skill-purple","skill-green","skill-orange","skill-pink"];
+const AVATAR_GRADS = [
+  "linear-gradient(135deg,#6366f1,#8b5cf6)",
+  "linear-gradient(135deg,#06b6d4,#6366f1)",
+  "linear-gradient(135deg,#10b981,#06b6d4)",
+  "linear-gradient(135deg,#f59e0b,#ef4444)",
+  "linear-gradient(135deg,#ec4899,#8b5cf6)",
+];
+function avatarGrad(name = "") { return AVATAR_GRADS[name.charCodeAt(0) % AVATAR_GRADS.length]; }
+function initials(name = "") { return name.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase() || "?"; }
+const scoreColor = (s) => s >= 80 ? "#22c55e" : s >= 60 ? "#6366f1" : s >= 40 ? "#f59e0b" : "#ef4444";
+const scoreLabel = (s) => s >= 80 ? "Excellent" : s >= 60 ? "Good" : s >= 40 ? "Fair" : "Poor";
+
+/* ─── Avatar ─────────────────────────────────────────────────────────────────── */
+function Avatar({ name, size = 38 }) {
+  return (
+    <div style={{
+      width: size, height: size, borderRadius: size * 0.28, flexShrink: 0,
+      display: "flex", alignItems: "center", justifyContent: "center",
+      background: avatarGrad(name), color: "#fff",
+      fontSize: size * 0.34, fontWeight: 800, fontFamily: "'Syne', sans-serif",
+      boxShadow: "0 2px 10px rgba(0,0,0,0.25)",
+    }}>
+      {initials(name)}
+    </div>
+  );
 }
 
-/* ─── Animated score bar ─── */
-function ScoreBar({ score, animate }) {
-  const theme = scoreTheme(score);
-  const [width, setWidth] = useState(0);
+/* ─── Rank Icon ──────────────────────────────────────────────────────────────── */
+function RankIcon({ rank }) {
+  if (rank === 1) return <Trophy  size={18} style={{ color: "#f59e0b", filter: "drop-shadow(0 0 6px #f59e0b88)" }} />;
+  if (rank === 2) return <Medal   size={18} style={{ color: "#94a3b8", filter: "drop-shadow(0 0 6px #94a3b888)" }} />;
+  if (rank === 3) return <Award   size={18} style={{ color: "#92400e", filter: "drop-shadow(0 0 6px #92400e88)" }} />;
+  return <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", minWidth: 18, textAlign: "center" }}>#{rank}</span>;
+}
 
-  useEffect(() => {
-    if (animate) {
-      const t = setTimeout(() => setWidth(score), 120);
-      return () => clearTimeout(t);
-    } else {
-      setWidth(score);
-    }
-  }, [score, animate]);
-
+/* ─── Animated Score Bar ─────────────────────────────────────────────────────── */
+function ScoreBar({ score, delay = 0 }) {
+  const [w, setW] = useState(0);
+  const color = scoreColor(score);
+  useEffect(() => { const t = setTimeout(() => setW(score), 300 + delay); return () => clearTimeout(t); }, [score, delay]);
   return (
-    <div className="flex items-center gap-3 min-w-[170px]">
-      <div className="flex-1 h-2 rounded-full overflow-hidden"
-           style={{ background: theme.bg, border:`1px solid ${theme.border}` }}>
-        <div
-          style={{
-            height: "100%", borderRadius: 99,
-            width: `${width}%`,
-            background: theme.bar,
-            transition: "width 0.9s cubic-bezier(0.4,0,0.2,1)",
-            boxShadow: `0 0 6px ${theme.text}40`,
-          }}
-        />
+    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <div style={{ flex: 1, height: 6, background: "var(--border)", borderRadius: 99, overflow: "hidden" }}>
+        <div style={{
+          height: "100%", borderRadius: 99,
+          width: `${w}%`, background: color,
+          boxShadow: `0 0 8px ${color}55`,
+          transition: "width 0.8s cubic-bezier(0.4,0,0.2,1)",
+        }} />
       </div>
-      <span className="text-sm font-extrabold w-11 text-right"
-            style={{ fontFamily:"'Outfit',sans-serif", color:theme.text }}>
+      <span style={{ fontSize: 13, fontWeight: 800, color, minWidth: 38, textAlign: "right", fontFamily: "'Syne', sans-serif" }}>
         {score}%
       </span>
     </div>
   );
 }
 
-/* ─── Rank badge ─── */
-function RankBadge({ rank }) {
-  const medals = { 1:"🥇", 2:"🥈", 3:"🥉" };
-  if (medals[rank]) {
-    return (
-      <div className="flex flex-col items-center gap-0.5">
-        <span style={{ fontSize:22, lineHeight:1 }}>{medals[rank]}</span>
-        <span className="text-xs font-bold" style={{ fontFamily:"'Outfit',sans-serif", color:"var(--text-muted)" }}>#{rank}</span>
-      </div>
-    );
-  }
+/* ─── Breakdown Drawer ───────────────────────────────────────────────────────── */
+function BreakdownDrawer({ breakdown, open }) {
+  if (!breakdown || !open) return null;
   return (
-    <div className="w-8 h-8 rounded-lg flex items-center justify-center"
-         style={{ background:"var(--page-bg)", border:"1.5px solid var(--border)" }}>
-      <span className="text-xs font-bold" style={{ fontFamily:"'Outfit',sans-serif", color:"var(--text-muted)" }}>
-        {rank}
-      </span>
-    </div>
-  );
-}
-
-/* ─── Breakdown drawer ─── */
-const BREAKDOWN_META = {
-  skill:        { label:"Skill Match",     color:"#6366f1", icon:"💡" },
-  experience:   { label:"Experience",      color:"#0891b2", icon:"⏱️" },
-  project:      { label:"Projects",        color:"#059669", icon:"📁" },
-  education:    { label:"Education",       color:"#d97706", icon:"🎓" },
-  certification:{ label:"Certifications",  color:"#e11d48", icon:"🏅" },
-};
-
-function BreakdownPanel({ breakdown, visible }) {
-  const [heights, setHeights] = useState({});
-
-  useEffect(() => {
-    if (visible) {
-      const t = {};
-      Object.entries(breakdown || {}).forEach(([k,v]) => {
-        setTimeout(() => setHeights(p => ({...p, [k]: v.raw_score})), 100);
-      });
-    } else {
-      setHeights({});
-    }
-  }, [visible, breakdown]);
-
-  if (!breakdown) return null;
-  return (
-    <div
-      style={{
-        maxHeight: visible ? 200 : 0,
-        overflow: "hidden",
-        transition: "max-height 0.35s cubic-bezier(0.4,0,0.2,1)",
-      }}
-    >
-      <div className="grid grid-cols-5 gap-2 px-5 pb-4 pt-3"
-           style={{ background:"linear-gradient(to bottom, #fafbff, #f4f6fb)", borderTop:"1px dashed var(--border)" }}>
+    <div style={{
+      padding: "14px 16px",
+      background: "var(--card-hover)",
+      borderTop: "1px solid var(--border-subtle)",
+      animation: "drawerIn 0.2s ease",
+    }}>
+      <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", margin: "0 0 12px", fontFamily: "'Syne', sans-serif" }}>
+        Score Breakdown
+      </p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 10 }}>
         {Object.entries(breakdown).map(([key, val]) => {
-          const meta = BREAKDOWN_META[key] || { label:key, color:"#6366f1", icon:"•" };
-          const w    = heights[key] ?? 0;
+          const sc = val.raw_score ?? val;
+          const c = scoreColor(sc);
           return (
-            <div key={key} className="flex flex-col items-center gap-1.5">
-              <span style={{ fontSize:16 }}>{meta.icon}</span>
-              <div className="w-full h-1.5 rounded-full overflow-hidden"
-                   style={{ background:"var(--border)" }}>
+            <div key={key} style={{
+              padding: "10px 12px", borderRadius: 10,
+              background: "var(--card-bg)", border: "1px solid var(--border)",
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontSize: 11, textTransform: "capitalize", color: "var(--text-secondary)", fontWeight: 500 }}>{key}</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: c }}>{sc}%</span>
+              </div>
+              <div style={{ height: 4, background: "var(--border)", borderRadius: 99, overflow: "hidden" }}>
                 <div style={{
-                  height:"100%", borderRadius:99,
-                  width:`${w}%`, background:meta.color,
-                  transition:"width 0.7s cubic-bezier(0.4,0,0.2,1)",
+                  height: "100%", width: `${sc}%`, background: c,
+                  borderRadius: 99, boxShadow: `0 0 6px ${c}55`,
+                  transition: "width 0.7s ease",
                 }} />
               </div>
-              <span className="text-xs font-bold" style={{ color:meta.color, fontFamily:"'Outfit',sans-serif" }}>
-                {val.raw_score}%
-              </span>
-              <span className="text-xs text-center leading-tight" style={{ color:"var(--text-muted)", fontSize:10 }}>
-                {meta.label}
-              </span>
-              <span className="text-xs" style={{ color:"var(--text-placeholder)", fontSize:10 }}>
-                ×{val.weight}
-              </span>
+              <p style={{ fontSize: 9, color: "var(--text-muted)", margin: "4px 0 0" }}>
+                {scoreLabel(sc)}
+              </p>
             </div>
           );
         })}
       </div>
+      <style>{`@keyframes drawerIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }`}</style>
     </div>
   );
 }
 
-/* ─── Skill badge colours ─── */
-const BADGE_CYCLE = ["skill-blue","skill-violet","skill-teal","skill-green","skill-amber"];
+/* ─── Podium Card (top 3) ────────────────────────────────────────────────────── */
+function PodiumCard({ r, position }) {
+  const [vis, setVis] = useState(false);
+  const medalColors = ["#f59e0b","#94a3b8","#b45309"];
+  const heightMap   = [100, 70, 50];
+  const color = scoreColor(r.final_score);
 
-/* ─── Empty state ─── */
-function EmptyState() {
+  useEffect(() => { const t = setTimeout(() => setVis(true), position * 120); return () => clearTimeout(t); }, [position]);
+
   return (
-    <div className="flex flex-col items-center justify-center py-20 gap-5">
-      <div className="relative">
-        <div className="w-20 h-20 rounded-3xl flex items-center justify-center"
-             style={{ background:"linear-gradient(135deg,#eef2ff,#f5f3ff)" }}>
-          <Zap size={32} style={{ color:"var(--accent)" }} />
-        </div>
-        <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center text-white text-sm"
-             style={{ background:"var(--accent-gradient)" }}>→</div>
+    <div style={{
+      display: "flex", flexDirection: "column", alignItems: "center", flex: 1,
+      opacity: vis ? 1 : 0, transform: vis ? "translateY(0)" : "translateY(20px)",
+      transition: "opacity 0.5s ease, transform 0.5s ease",
+    }}>
+      {/* Rank icon */}
+      <div style={{ marginBottom: 8 }}>
+        <RankIcon rank={r.rank} />
       </div>
-      <div className="text-center">
-        <p className="font-bold text-base" style={{ fontFamily:"'Outfit',sans-serif", color:"var(--text-primary)" }}>
-          Ready to find top talent
+
+      {/* Card */}
+      <div style={{
+        width: "100%", padding: "16px 14px",
+        borderRadius: 16, textAlign: "center",
+        background: position === 0
+          ? "linear-gradient(135deg,rgba(245,158,11,0.15),rgba(99,102,241,0.1))"
+          : "var(--card-bg)",
+        border: `2px solid ${position === 0 ? "rgba(245,158,11,0.4)" : "var(--glass-border)"}`,
+        backdropFilter: "blur(14px)",
+        boxShadow: position === 0 ? "0 8px 32px rgba(245,158,11,0.2)" : "var(--shadow-card)",
+        transform: position === 0 ? "scale(1.04)" : "scale(1)",
+        position: "relative", overflow: "hidden",
+      }}>
+        {position === 0 && (
+          <div style={{
+            position: "absolute", top: -16, right: -16,
+            width: 64, height: 64, borderRadius: "50%",
+            background: "#f59e0b", filter: "blur(20px)", opacity: 0.2,
+          }} />
+        )}
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+          <Avatar name={r.candidate_name} size={42} />
+        </div>
+        <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", margin: 0, fontFamily: "'Syne', sans-serif" }}>
+          {r.candidate_name}
         </p>
-        <p className="text-sm mt-1" style={{ color:"var(--text-muted)" }}>
-          Select a role above and click Run Matching to rank all candidates
+        <p style={{ fontSize: 11, color: "var(--text-muted)", margin: "2px 0 8px" }}>
+          {r.experience_years}y · {r.location || "—"}
         </p>
+        <div style={{
+          display: "inline-flex", alignItems: "center", gap: 4,
+          padding: "4px 12px", borderRadius: 99,
+          background: color + "20", border: `1px solid ${color}40`,
+        }}>
+          <span style={{ fontSize: 16, fontWeight: 800, color, fontFamily: "'Syne', sans-serif" }}>
+            {r.final_score}%
+          </span>
+        </div>
+      </div>
+
+      {/* Podium base */}
+      <div style={{
+        width: "100%", borderRadius: "0 0 8px 8px",
+        height: heightMap[position],
+        background: `linear-gradient(180deg, ${medalColors[position]}33, ${medalColors[position]}11)`,
+        border: `1px solid ${medalColors[position]}44`,
+        borderTop: "none",
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}>
+        <span style={{ fontSize: 22, fontWeight: 900, color: medalColors[position], opacity: 0.5, fontFamily: "'Syne', sans-serif" }}>
+          {r.rank}
+        </span>
       </div>
     </div>
   );
 }
 
-export default function MatchResults({ results, loading }) {
-  const [expanded,   setExpanded]   = useState(null);
-  const [filterQ,    setFilterQ]    = useState("");
-  const [minScore,   setMinScore]   = useState(0);
-  const [animated,   setAnimated]   = useState(false);
-  const [showFilter, setShowFilter] = useState(false);
-  const didAnimate = useRef(false);
+/* ─── Skeleton Row ───────────────────────────────────────────────────────────── */
+function SkeletonRow() {
+  return (
+    <tr>
+      {[24, 140, 160, 60, 140, 100, 60].map((w, i) => (
+        <td key={i} style={{ padding: "14px 16px" }}>
+          <div style={{ height: 11, width: w, borderRadius: 6, background: "var(--border)", animation: "shimmer 1.4s ease-in-out infinite" }} />
+        </td>
+      ))}
+    </tr>
+  );
+}
 
-  /* Trigger bar animations once on first render with data */
-  useEffect(() => {
-    if (results?.length && !didAnimate.current) {
-      didAnimate.current = true;
-      setAnimated(true);
-    }
-  }, [results]);
+/* ─── Table Row ──────────────────────────────────────────────────────────────── */
+function ResultRow({ r, index }) {
+  const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const isPodium = r.rank <= 3;
+
+  return (
+    <>
+      <tr
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        style={{
+          borderBottom: open ? "none" : "1px solid var(--border-subtle)",
+          background: hovered ? "var(--card-hover)" : isPodium ? `${scoreColor(r.final_score)}06` : "transparent",
+          transition: "background 0.15s",
+          animation: `rowIn 0.3s ease ${index * 25}ms both`,
+        }}
+      >
+        {/* Rank */}
+        <td style={{ padding: "12px 16px", width: 48, textAlign: "center" }}>
+          <RankIcon rank={r.rank} />
+        </td>
+
+        {/* Candidate */}
+        <td style={{ padding: "12px 16px", minWidth: 160 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Avatar name={r.candidate_name} size={34} />
+            <div>
+              <p style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", margin: 0, fontFamily: "'Syne', sans-serif" }}>
+                {r.candidate_name}
+              </p>
+              <p style={{ fontSize: 10, color: "var(--text-muted)", margin: "1px 0 0" }}>
+                {r.education || "—"}
+              </p>
+            </div>
+          </div>
+        </td>
+
+        {/* Skills */}
+        <td style={{ padding: "12px 16px", maxWidth: 200 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+            {(r.skills || []).slice(0, 3).map((s, i) => (
+              <span key={s} className={`skill-badge ${SKILL_COLORS[i % 5]}`} style={{ fontSize: 10 }}>{s}</span>
+            ))}
+            {r.skills?.length > 3 && (
+              <span className="skill-badge skill-gray" style={{ fontSize: 10 }}>+{r.skills.length - 3}</span>
+            )}
+          </div>
+        </td>
+
+        {/* Exp */}
+        <td style={{ padding: "12px 16px", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{r.experience_years}y</span>
+        </td>
+
+        {/* Score bar */}
+        <td style={{ padding: "12px 16px", minWidth: 180 }}>
+          <ScoreBar score={r.final_score} delay={index * 25} />
+        </td>
+
+        {/* Label badge */}
+        <td style={{ padding: "12px 16px" }}>
+          <span style={{
+            fontSize: 10, fontWeight: 700, padding: "3px 9px", borderRadius: 99,
+            background: scoreColor(r.final_score) + "18",
+            color: scoreColor(r.final_score),
+            border: `1px solid ${scoreColor(r.final_score)}30`,
+            fontFamily: "'Syne', sans-serif",
+          }}>
+            {scoreLabel(r.final_score)}
+          </span>
+        </td>
+
+        {/* Actions */}
+        <td style={{ padding: "12px 16px" }}>
+          <div style={{ display: "flex", gap: 6 }}>
+            {r.breakdown && (
+              <button
+                onClick={() => setOpen(v => !v)}
+                title="Toggle breakdown"
+                style={{
+                  width: 28, height: 28, borderRadius: 8, flexShrink: 0,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  background: open ? "rgba(99,102,241,0.15)" : "var(--card-hover)",
+                  border: `1px solid ${open ? "var(--accent)" : "var(--border)"}`,
+                  color: open ? "var(--accent)" : "var(--text-muted)",
+                  cursor: "pointer", transition: "all 0.15s",
+                }}
+              >
+                {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </button>
+            )}
+            <Link to={`/candidate/${r.candidate_id}`}>
+              <button style={{
+                display: "flex", alignItems: "center", gap: 4,
+                padding: "5px 10px", borderRadius: 8,
+                background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.2)",
+                color: "var(--accent)", fontSize: 11, fontWeight: 600, cursor: "pointer",
+                transition: "background 0.15s", whiteSpace: "nowrap",
+              }}
+                onMouseEnter={e => e.currentTarget.style.background = "rgba(99,102,241,0.2)"}
+                onMouseLeave={e => e.currentTarget.style.background = "rgba(99,102,241,0.1)"}
+              >
+                <Eye size={11} /> View
+              </button>
+            </Link>
+          </div>
+        </td>
+      </tr>
+
+      {/* Breakdown drawer row */}
+      {open && (
+        <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+          <td colSpan={7} style={{ padding: 0 }}>
+            <BreakdownDrawer breakdown={r.breakdown} open={open} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+/* ─── MatchResults ───────────────────────────────────────────────────────────── */
+export default function MatchResults({ results, loading }) {
+
+  const [sortDir, setSortDir] = useState("desc");
+  const [filterMin, setFilterMin] = useState(0);
 
   /* ── Loading ── */
   if (loading) {
     return (
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-center flex-col gap-4 py-20">
-          <div className="relative w-14 h-14">
-            <div className="loading-spinner w-14 h-14" style={{ borderWidth:4 }} />
-            <Zap size={18} className="absolute inset-0 m-auto" style={{ color:"var(--accent)" }} />
-          </div>
-          <div className="text-center">
-            <p className="font-bold" style={{ fontFamily:"'Outfit',sans-serif", color:"var(--text-primary)" }}>
-              Analysing candidates…
-            </p>
-            <p className="text-xs mt-1" style={{ color:"var(--text-muted)" }}>
-              Running weighted match algorithm
-            </p>
-          </div>
+      <div className="card" style={{ overflow: "hidden" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 20px", borderBottom: "1px solid var(--border)" }}>
+          <div style={{ width: 20, height: 20, border: "2px solid var(--border)", borderTopColor: "var(--accent)", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+          <span style={{ fontSize: 13, color: "var(--text-muted)" }}>Running AI matching engine…</span>
+          <style>{`@keyframes spin { to { transform:rotate(360deg); } }`}</style>
         </div>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <tbody>{Array(6).fill(0).map((_, i) => <SkeletonRow key={i} />)}</tbody>
+        </table>
+        <style>{`@keyframes shimmer { 0%,100% { opacity:.4; } 50% { opacity:.9; } }`}</style>
       </div>
     );
   }
 
-  if (!results?.length) return <div className="card"><EmptyState /></div>;
+  /* ── Empty ── */
+  if (!results?.length) {
+    return (
+      <div className="card" style={{
+        display: "flex", flexDirection: "column", alignItems: "center",
+        justifyContent: "center", padding: "56px 20px", gap: 14, textAlign: "center",
+      }}>
+        <div style={{
+          width: 60, height: 60, borderRadius: 18,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          background: "rgba(99,102,241,0.1)",
+        }}>
+          <Zap size={26} style={{ color: "var(--accent)", opacity: 0.5 }} />
+        </div>
+        <p style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", fontFamily: "'Syne', sans-serif", margin: 0 }}>
+          No results yet
+        </p>
+        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, maxWidth: 280, lineHeight: 1.6 }}>
+          Select a role above and click Run Matching to rank candidates.
+        </p>
+      </div>
+    );
+  }
 
-  /* Filter */
-  const filtered = results.filter(r =>
-    r.final_score >= minScore &&
-    (filterQ === "" || r.candidate_name?.toLowerCase().includes(filterQ.toLowerCase()))
-  );
+  /* ── Sort + filter ── */
+  const sorted = [...results]
+    .filter(r => r.final_score >= filterMin)
+    .sort((a, b) => sortDir === "desc" ? b.final_score - a.final_score : a.final_score - b.final_score);
+
+  const top3 = results.slice(0, 3);
 
   return (
-    <div className="card overflow-hidden" style={{ animation:"fadeUp 0.3s ease" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 
-      {/* ── Top bar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
-           style={{ background:"#fafbff", borderBottom:"1.5px solid var(--border)" }}>
-        <div>
-          <p className="font-bold text-sm" style={{ fontFamily:"'Outfit',sans-serif", color:"var(--text-primary)" }}>
-            {filtered.length} candidates ranked
-          </p>
-          <p className="text-xs mt-0.5" style={{ color:"var(--text-muted)" }}>
-            Click any row to see detailed score breakdown
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* Inline search */}
-          <div className="search-wrap" style={{ minWidth:180 }}>
-            <Search size={13} style={{ color:"var(--text-muted)", flexShrink:0 }} />
-            <input value={filterQ} onChange={e => setFilterQ(e.target.value)}
-              placeholder="Filter results…" style={{ fontSize:12.5 }} />
-          </div>
-
-          {/* Min score filter toggle */}
-          <button
-            onClick={() => setShowFilter(s => !s)}
-            className="btn-icon"
-            style={{ borderColor: showFilter ? "var(--accent)" : undefined,
-                     background:  showFilter ? "var(--accent-light)" : undefined,
-                     color:       showFilter ? "var(--accent)" : undefined }}
-            title="Filter by score"
-          >
-            <SlidersHorizontal size={14} />
-          </button>
+      {/* ── Podium ── */}
+      <div style={{ animation: "fadeSlide 0.4s ease" }}>
+        <p style={{
+          fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em",
+          color: "var(--text-muted)", margin: "0 0 14px", fontFamily: "'Syne', sans-serif",
+        }}>Top Candidates</p>
+        <div style={{ display: "flex", gap: 12, alignItems: "flex-end" }}>
+          {/* Reorder: 2nd, 1st, 3rd for visual podium effect */}
+          {[top3[1], top3[0], top3[2]].filter(Boolean).map((r, i) => (
+            <PodiumCard key={r.candidate_id} r={r} position={i === 1 ? 0 : i === 0 ? 1 : 2} />
+          ))}
         </div>
       </div>
 
-      {/* ── Min score filter ── */}
-      {showFilter && (
-        <div className="flex items-center gap-4 px-5 py-3"
-             style={{ background:"var(--accent-light)", borderBottom:"1px solid #c7d2fe",
-                      animation:"fadeUp 0.2s ease" }}>
-          <label className="text-xs font-bold" style={{ fontFamily:"'Outfit',sans-serif", color:"var(--accent)", whiteSpace:"nowrap" }}>
-            Min Score: <span style={{ fontSize:14 }}>{minScore}%</span>
-          </label>
-          <input type="range" min={0} max={90} step={10} value={minScore}
-            onChange={e => setMinScore(+e.target.value)}
-            className="flex-1" style={{ accentColor:"var(--accent)" }} />
-          <div className="flex gap-1">
-            {[0,40,60,80].map(v => (
-              <button key={v} onClick={() => setMinScore(v)}
-                className="text-xs font-bold px-2 py-1 rounded-md transition-all"
-                style={{ background: minScore===v ? "var(--accent)" : "#fff",
-                         color: minScore===v ? "#fff" : "var(--accent)",
-                         border:"1px solid #c7d2fe",
-                         fontFamily:"'Outfit',sans-serif" }}>
-                ≥{v}%
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* ── Full results table ── */}
+      <div className="card" style={{ overflow: "hidden" }}>
 
-      {/* ── Table ── */}
-      <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead>
-            <tr style={{ background:"#fafbff", borderBottom:"1.5px solid var(--border)" }}>
-              {["Rank","Candidate","Skills","Exp","Match Score",""].map(h => (
-                <th key={h} className="px-5 py-3 text-left"
-                  style={{ fontFamily:"'Outfit',sans-serif", fontSize:11, fontWeight:700,
-                    textTransform:"uppercase", letterSpacing:"0.07em", color:"var(--text-muted)" }}>
-                  {h}
-                </th>
+        {/* Table toolbar */}
+        <div style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: "12px 16px", borderBottom: "1px solid var(--border)",
+          flexWrap: "wrap", gap: 8,
+          background: "var(--card-hover)",
+        }}>
+          <p style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", margin: 0, fontFamily: "'Syne', sans-serif" }}>
+            All Results <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>({sorted.length})</span>
+          </p>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {/* Min score filter */}
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Min score:</span>
+              {[0, 40, 60, 80].map(v => (
+                <button
+                  key={v}
+                  onClick={() => setFilterMin(v)}
+                  style={{
+                    padding: "4px 10px", borderRadius: 8, border: "1px solid var(--border)",
+                    background: filterMin === v ? "var(--accent-gradient)" : "var(--card-bg)",
+                    color: filterMin === v ? "#fff" : "var(--text-muted)",
+                    fontSize: 11, fontWeight: 600, cursor: "pointer",
+                    transition: "all 0.15s",
+                  }}
+                >
+                  {v === 0 ? "All" : `${v}%+`}
+                </button>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((r, i) => {
-              const theme     = scoreTheme(r.final_score);
-              const isOpen    = expanded === r.candidate_id;
+            </div>
 
-              return (
-                <>
-                  <tr
-                    key={`row-${r.candidate_id}-${i}`}
-                    onClick={() => setExpanded(isOpen ? null : r.candidate_id)}
-                    style={{
-                      borderBottom: isOpen ? "none" : "1px solid var(--border-subtle)",
-                      background:   isOpen ? "#fafbff" : "#fff",
-                      cursor:       "pointer",
-                      transition:   "background 0.15s ease",
-                    }}
-                    onMouseEnter={e => { if (!isOpen) e.currentTarget.style.background="#f8faff"; }}
-                    onMouseLeave={e => { if (!isOpen) e.currentTarget.style.background="#fff"; }}
-                  >
-                    {/* Rank */}
-                    <td className="px-5 py-3.5" style={{ width:60 }}>
-                      <RankBadge rank={r.rank} />
-                    </td>
+            {/* Sort */}
+            <button
+              onClick={() => setSortDir(v => v === "desc" ? "asc" : "desc")}
+              style={{
+                display: "flex", alignItems: "center", gap: 5,
+                padding: "5px 10px", borderRadius: 8,
+                background: "var(--card-bg)", border: "1px solid var(--border)",
+                color: "var(--text-secondary)", fontSize: 11, fontWeight: 600, cursor: "pointer",
+              }}
+            >
+              <ArrowUpDown size={12} />
+              {sortDir === "desc" ? "Highest first" : "Lowest first"}
+            </button>
+          </div>
+        </div>
 
-                    {/* Candidate */}
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2.5">
-                        {/* Score colour stripe */}
-                        <div className="w-1 h-10 rounded-full flex-shrink-0"
-                             style={{ background:theme.bar }} />
-                        <div>
-                          <p className="font-bold text-sm"
-                             style={{ fontFamily:"'Outfit',sans-serif", color:"var(--text-primary)" }}>
-                            {r.candidate_name}
-                          </p>
-                          <p className="text-xs mt-0.5" style={{ color:"var(--text-muted)" }}>
-                            {r.education}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <thead>
+              <tr style={{ borderBottom: "1px solid var(--border)" }}>
+                {["", "Candidate", "Skills", "Exp", "Match Score", "Rating", ""].map(h => (
+                  <th key={h} style={{
+                    padding: "10px 16px", textAlign: "left",
+                    fontSize: 9, fontWeight: 700, textTransform: "uppercase",
+                    letterSpacing: "0.09em", color: "var(--text-muted)",
+                    fontFamily: "'Syne', sans-serif", whiteSpace: "nowrap",
+                    background: "rgba(0,0,0,0.06)",
+                  }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((r, i) => <ResultRow key={r.candidate_id + r.rank} r={r} index={i} />)}
+            </tbody>
+          </table>
+        </div>
 
-                    {/* Skills */}
-                    <td className="px-5 py-3.5">
-                      <div className="flex flex-wrap gap-1 max-w-[190px]">
-                        {(r.skills || []).slice(0,3).map((s,si) => (
-                          <span key={s} className={`skill-badge ${BADGE_CYCLE[si%BADGE_CYCLE.length]}`}>{s}</span>
-                        ))}
-                        {(r.skills?.length??0) > 3 && (
-                          <span className="skill-badge skill-gray">+{r.skills.length-3}</span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Experience */}
-                    <td className="px-5 py-3.5">
-                      <span className="font-bold text-sm"
-                            style={{ fontFamily:"'Outfit',sans-serif", color:"var(--text-secondary)" }}>
-                        {r.experience_years}y
-                      </span>
-                    </td>
-
-                    {/* Score bar + label */}
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-                              style={{ background:theme.bg, color:theme.text, border:`1px solid ${theme.border}`,
-                                       fontFamily:"'Outfit',sans-serif" }}>
-                          {theme.label}
-                        </span>
-                        <ScoreBar score={r.final_score} animate={animated} />
-                      </div>
-                    </td>
-
-                    {/* Toggle + view */}
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2 justify-end">
-                        <Link to={`/candidate/${r.candidate_id}`}
-                          onClick={e => e.stopPropagation()}>
-                          <button
-                            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg transition-all"
-                            style={{ background:"var(--accent-light)", color:"var(--accent)",
-                                     fontFamily:"'Outfit',sans-serif", border:"1px solid #c7d2fe" }}
-                          >
-                            <Eye size={11} /> View
-                          </button>
-                        </Link>
-                        <div className="w-6 h-6 rounded-lg flex items-center justify-center"
-                             style={{ background: isOpen ? "var(--accent-light)" : "var(--page-bg)",
-                                      border:"1.5px solid var(--border)" }}>
-                          {isOpen
-                            ? <ChevronUp size={12} style={{ color:"var(--accent)" }} />
-                            : <ChevronDown size={12} style={{ color:"var(--text-muted)" }} />}
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-
-                  {/* ── Breakdown drawer row ── */}
-                  <tr key={`breakdown-${r.candidate_id}-${i}`}
-                      style={{ borderBottom: isOpen ? "1px solid var(--border-subtle)" : "none" }}>
-                    <td colSpan={6} style={{ padding:0 }}>
-                      <BreakdownPanel breakdown={r.breakdown} visible={isOpen} />
-                    </td>
-                  </tr>
-                </>
-              );
-            })}
-          </tbody>
-        </table>
+        {sorted.length === 0 && (
+          <div style={{ padding: "32px", textAlign: "center" }}>
+            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>No candidates above {filterMin}% threshold.</p>
+          </div>
+        )}
       </div>
 
-      {/* ── No filter results ── */}
-      {filtered.length === 0 && results.length > 0 && (
-        <div className="flex flex-col items-center py-10 gap-2">
-          <p style={{ color:"var(--text-muted)" }} className="text-sm">
-            No results match your filters.
-          </p>
-          <button onClick={() => { setMinScore(0); setFilterQ(""); }}
-            className="btn-ghost text-xs">Clear filters</button>
-        </div>
-      )}
+      <style>{`
+        @keyframes rowIn { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:translateX(0); } }
+        @keyframes fadeSlide { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+      `}</style>
     </div>
   );
 }

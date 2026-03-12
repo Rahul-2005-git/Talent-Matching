@@ -1,504 +1,431 @@
-import { useState, useRef } from "react";
-import { X, Plus, ChevronDown, Check, Loader2 } from "lucide-react";
+import { useState } from "react";
+import {
+  X, Plus, Briefcase, AlignLeft, Code2, GraduationCap,
+  Award, Sliders, Users, ChevronRight, Check, AlertCircle,
+} from "lucide-react";
 
-/* ─── Preset data ─── */
-const PRESET_SKILLS = {
-  "Frontend":  ["React","Vue.js","Angular","TypeScript","JavaScript","HTML","CSS","Tailwind CSS","Next.js","Redux"],
-  "Backend":   ["Python","Java","Node.js","Spring Boot","Django","Express.js","Go","REST API","GraphQL","FastAPI"],
-  "Database":  ["SQL","PostgreSQL","MySQL","MongoDB","Redis","Elasticsearch","Firebase","DynamoDB"],
-  "DevOps":    ["Docker","Kubernetes","AWS","Azure","GCP","CI/CD","Terraform","Linux","Git","GitHub Actions"],
-  "Data / ML": ["Machine Learning","TensorFlow","PyTorch","Pandas","NumPy","Scikit-learn","Power BI","Spark","NLP","Deep Learning"],
-  "Mobile":    ["React Native","Flutter","Android","iOS","Swift","Kotlin"],
-};
+const DEFAULT_WEIGHTS = { skill: 40, experience: 20, project: 20, education: 10, certification: 10 };
+const WEIGHT_COLORS   = { skill: "#6366f1", experience: "#06b6d4", project: "#10b981", education: "#f59e0b", certification: "#ec4899" };
 
-const PRESET_EDUCATION = ["B.Tech","B.E.","BCA","B.Sc (CS)","MCA","M.Tech","M.Sc","MBA","Ph.D"];
+const SKILL_SUGGESTIONS = [
+  "React","Python","Java","Node.js","SQL","Machine Learning","AWS","Docker",
+  "Kubernetes","JavaScript","TypeScript","Spring Boot","FastAPI","PostgreSQL","Redis",
+];
+const EDU_SUGGESTIONS  = ["B.Tech","M.Tech","MCA","B.Sc","MBA","PhD"];
+const CERT_SUGGESTIONS = ["AWS Certified","Google Cloud","Azure","PMP","Scrum Master","CFA"];
 
-const WEIGHT_META = {
-  skill:        { label:"Skill Match",    icon:"💡", color:"#6366f1", desc:"How many required skills the candidate has" },
-  experience:   { label:"Experience",     icon:"⏱️", color:"#0891b2", desc:"Years of experience vs. required range"     },
-  project:      { label:"Projects",       icon:"📁", color:"#059669", desc:"Number and relevance of past projects"      },
-  education:    { label:"Education",      icon:"🎓", color:"#d97706", desc:"Qualification level match"                  },
-  certification:{ label:"Certifications", icon:"🏅", color:"#e11d48", desc:"Preferred certification matches"            },
-};
-
-const DEFAULT_WEIGHTS = { skill:40, experience:20, project:20, education:10, certification:10 };
-
-/* ─── Skill chip with toggle ─── */
-function SkillChip({ skill, selected, onClick }) {
+/* ─── Section Header ─────────────────────────────────────────────────────────── */
+function SectionHeader({ icon: Icon, title, color, subtitle }) {
   return (
-    <button type="button" onClick={() => onClick(skill)}
-      className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-full transition-all select-none"
-      style={{
-        fontFamily: "'Outfit', sans-serif",
-        background: selected ? "#eef2ff" : "#f8fafc",
-        color:      selected ? "#6366f1"  : "#94a3b8",
-        border:     selected ? "1.5px solid #c7d2fe" : "1.5px solid #e8edf5",
-        transform:  selected ? "scale(1.03)" : "scale(1)",
-        boxShadow:  selected ? "0 1px 6px rgba(99,102,241,0.2)" : "none",
+    <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 16 }}>
+      <div style={{
+        width: 34, height: 34, borderRadius: 10, flexShrink: 0,
+        display: "flex", alignItems: "center", justifyContent: "center",
+        background: color + "1a", border: `1px solid ${color}30`,
+        marginTop: 1,
       }}>
-      {selected ? <Check size={10} /> : <Plus size={10} />}
-      {skill}
-    </button>
-  );
-}
-
-/* ─── Weight slider row ─── */
-function WeightRow({ wKey, val, onChange, total }) {
-  const meta    = WEIGHT_META[wKey];
-  const pct     = Math.round((val / Math.max(total, 1)) * 100);
-  const [tip, setTip] = useState(false);
-
-  return (
-    <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl transition-all"
-         style={{ background: val > 0 ? meta.color+"08" : "transparent" }}>
-      <span style={{ fontSize:18, lineHeight:1, flexShrink:0 }}>{meta.icon}</span>
-      <div className="flex-1">
-        <div className="flex items-center justify-between mb-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold" style={{ fontFamily:"'Outfit',sans-serif", color:meta.color }}>
-              {meta.label}
-            </span>
-            <button type="button" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
-              className="w-4 h-4 rounded-full flex items-center justify-center text-xs leading-none"
-              style={{ background:"var(--border)", color:"var(--text-muted)", cursor:"help" }}>
-              ?
-            </button>
-            {tip && (
-              <span className="absolute z-10 text-xs px-2.5 py-1.5 rounded-lg shadow-lg"
-                    style={{ background:"#1e293b", color:"#f1f5f9", fontFamily:"'Nunito',sans-serif",
-                             maxWidth:180, lineHeight:1.5, marginTop:-40 }}>
-                {meta.desc}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs" style={{ color:"var(--text-muted)" }}>({pct}% of total)</span>
-            <span className="text-base font-extrabold w-8 text-right"
-                  style={{ fontFamily:"'Outfit',sans-serif", color:meta.color }}>
-              {val}
-            </span>
-          </div>
-        </div>
-        <input type="range" min={0} max={80} step={5} value={val}
-          onChange={e => onChange(wKey, +e.target.value)}
-          className="w-full" style={{ accentColor:meta.color }} />
-        {/* Mini fill bar */}
-        <div className="mt-1 h-1 rounded-full overflow-hidden" style={{ background:"var(--border)" }}>
-          <div style={{ height:"100%", borderRadius:99, width:`${(val/80)*100}%`,
-                        background:`linear-gradient(90deg, ${meta.color}60, ${meta.color})`,
-                        transition:"width 0.3s ease" }} />
-        </div>
+        <Icon size={15} style={{ color }} />
+      </div>
+      <div>
+        <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", margin: 0, fontFamily: "'Syne', sans-serif" }}>
+          {title}
+        </p>
+        {subtitle && (
+          <p style={{ fontSize: 11, color: "var(--text-muted)", margin: "2px 0 0" }}>{subtitle}</p>
+        )}
       </div>
     </div>
   );
 }
 
-/* ─── Step indicator ─── */
-function StepDot({ n, current, done }) {
-  const active = n === current;
-  const isDone = n < current || done;
-  return (
-    <div className="flex items-center gap-1.5">
-      <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all"
-           style={{
-             fontFamily: "'Outfit',sans-serif",
-             background: isDone ? "#059669" : active ? "var(--accent-gradient)" : "var(--border)",
-             color:      isDone || active ? "#fff" : "var(--text-muted)",
-             boxShadow:  active ? "0 2px 8px rgba(99,102,241,0.4)" : "none",
-           }}>
-        {isDone ? <Check size={11} /> : n}
-      </div>
-    </div>
-  );
-}
+/* ─── Tag Input ──────────────────────────────────────────────────────────────── */
+function TagInput({ label, icon: Icon, iconColor, field, values, suggestions, onAdd, onRemove, badgeClass, placeholder }) {
+  const [val, setVal] = useState("");
+  const [focused, setFocused] = useState(false);
+  const filtered = val.length > 0
+    ? suggestions.filter(s => s.toLowerCase().includes(val.toLowerCase()) && !values.includes(s))
+    : suggestions.filter(s => !values.includes(s)).slice(0, 6);
 
-export default function RoleForm({ initialData, onSubmit, onCancel, loading }) {
-  const [step, setStep] = useState(1);
-  const [form, setForm] = useState({
-    title:                   initialData?.title || "",
-    description:             initialData?.description || "",
-    required_skills:         initialData?.required_skills || [],
-    experience_min:          initialData?.experience_min ?? 1,
-    experience_max:          initialData?.experience_max ?? 5,
-    required_education:      initialData?.required_education || [],
-    preferred_certifications:initialData?.preferred_certifications || [],
-    openings:                initialData?.openings ?? 1,
-    weights:                 initialData?.weights || { ...DEFAULT_WEIGHTS },
-  });
-  const [skillTab,   setSkillTab]   = useState("Frontend");
-  const [customSkill, setCustomSkill] = useState("");
-  const [customCert,  setCustomCert ] = useState("");
-
-  const totalWeight = Object.values(form.weights).reduce((a,b) => a+b, 0);
-  const weightsOk   = totalWeight === 100;
-
-  /* Helpers */
-  const toggleItem = (field, val) =>
-    setForm(p => ({
-      ...p,
-      [field]: p[field].includes(val) ? p[field].filter(x => x !== val) : [...p[field], val],
-    }));
-
-  const addCustom = (field, val, clear) => {
-    const v = val.trim();
-    if (!v) return;
-    setForm(p => ({ ...p, [field]: p[field].includes(v) ? p[field] : [...p[field], v] }));
-    clear("");
-  };
-
-  const handleWeight = (key, val) =>
-    setForm(p => ({ ...p, weights: { ...p.weights, [key]: val } }));
-
-  const STEPS = [
-    { n:1, label:"Basics"    },
-    { n:2, label:"Skills"    },
-    { n:3, label:"Criteria"  },
-    { n:4, label:"Weights"   },
-  ];
-
-  const canNext = () => {
-    if (step === 1) return form.title.trim().length > 0;
-    if (step === 2) return form.required_skills.length > 0;
-    if (step === 3) return true;
-    if (step === 4) return weightsOk;
-    return true;
-  };
-
-  const handleSubmit = () => {
-    if (step < 4) { setStep(s => s+1); return; }
-    onSubmit(form);
-  };
+  const add = (v = val) => { const t = v.trim(); if (t) { onAdd(field, t); setVal(""); } };
 
   return (
     <div>
-      {/* ── Step indicator ── */}
-      <div className="flex items-center gap-2 mb-6">
-        {STEPS.map((s, i) => (
-          <div key={s.n} className="flex items-center gap-2">
-            <button type="button" onClick={() => s.n < step && setStep(s.n)}
-              className="flex items-center gap-1.5 transition-all"
-              style={{ cursor: s.n < step ? "pointer" : "default" }}>
-              <StepDot n={s.n} current={step} done={false} />
-              <span className="text-xs font-bold hidden sm:block"
-                    style={{ fontFamily:"'Outfit',sans-serif",
-                             color: s.n === step ? "var(--accent)" : s.n < step ? "#059669" : "var(--text-muted)" }}>
-                {s.label}
-              </span>
-            </button>
-            {i < STEPS.length-1 && (
-              <div className="h-px w-6 sm:w-10 flex-shrink-0 transition-all"
-                   style={{ background: step > s.n ? "#059669" : "var(--border)" }} />
-            )}
+      <SectionHeader icon={Icon} title={label} color={iconColor} subtitle={`${values.length} added`} />
+
+      {/* Existing tags */}
+      {values.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+          {values.map(s => (
+            <span key={s} className={`skill-badge ${badgeClass}`} style={{
+              display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12,
+              padding: "4px 10px",
+            }}>
+              {s}
+              <button type="button" onClick={() => onRemove(field, s)} style={{
+                background: "none", border: "none", cursor: "pointer",
+                color: "inherit", padding: 0, display: "flex", opacity: 0.7,
+              }}>
+                <X size={10} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Input row */}
+      <div style={{ position: "relative" }}>
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
+            value={val}
+            onChange={e => setVal(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && (e.preventDefault(), add())}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setTimeout(() => setFocused(false), 150)}
+            placeholder={placeholder}
+            style={{
+              flex: 1, padding: "9px 12px", borderRadius: 10,
+              background: "var(--card-hover)", border: `1px solid ${focused ? iconColor : "var(--border)"}`,
+              color: "var(--text-primary)", fontSize: 13,
+              fontFamily: "'DM Sans', sans-serif", outline: "none",
+              transition: "border-color 0.2s",
+              boxShadow: focused ? `0 0 0 3px ${iconColor}14` : "none",
+            }}
+          />
+          <button type="button" onClick={() => add()} style={{
+            width: 38, height: 38, borderRadius: 10, flexShrink: 0,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            background: iconColor + "18", border: `1px solid ${iconColor}30`,
+            color: iconColor, cursor: "pointer", transition: "all 0.15s",
+          }}
+            onMouseEnter={e => e.currentTarget.style.background = iconColor + "30"}
+            onMouseLeave={e => e.currentTarget.style.background = iconColor + "18"}
+          >
+            <Plus size={15} />
+          </button>
+        </div>
+
+        {/* Suggestions dropdown */}
+        {focused && filtered.length > 0 && (
+          <div style={{
+            position: "absolute", top: "calc(100% + 6px)", left: 0, right: 46,
+            background: "var(--card-bg)", border: "1px solid var(--glass-border)",
+            borderRadius: 12, overflow: "hidden", zIndex: 20,
+            backdropFilter: "blur(20px)", boxShadow: "0 16px 40px rgba(0,0,0,0.4)",
+            animation: "dropDown 0.15s ease",
+          }}>
+            {filtered.map(s => (
+              <button
+                key={s} type="button"
+                onMouseDown={() => { onAdd(field, s); setVal(""); }}
+                style={{
+                  width: "100%", padding: "8px 12px", background: "none",
+                  border: "none", textAlign: "left", fontSize: 12,
+                  color: "var(--text-secondary)", cursor: "pointer",
+                  display: "flex", alignItems: "center", gap: 8,
+                  fontFamily: "'DM Sans', sans-serif",
+                }}
+                onMouseEnter={e => e.currentTarget.style.background = "var(--card-hover)"}
+                onMouseLeave={e => e.currentTarget.style.background = "none"}
+              >
+                <ChevronRight size={10} style={{ color: iconColor, opacity: 0.7 }} /> {s}
+              </button>
+            ))}
           </div>
-        ))}
+        )}
+      </div>
+      <style>{`@keyframes dropDown { from { opacity:0; transform:translateY(-5px); } to { opacity:1; transform:none; } }`}</style>
+    </div>
+  );
+}
+
+/* ─── Weight Gauge ───────────────────────────────────────────────────────────── */
+function WeightSlider({ wkey, val, onChange }) {
+  const color = WEIGHT_COLORS[wkey];
+  return (
+    <div style={{ padding: "10px 14px", borderRadius: 12, background: "var(--card-hover)", border: "1px solid var(--border)" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ width: 8, height: 8, borderRadius: "50%", background: color, boxShadow: `0 0 6px ${color}` }} />
+          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", textTransform: "capitalize" }}>
+            {wkey}
+          </span>
+        </div>
+        <span style={{ fontSize: 14, fontWeight: 800, color, fontFamily: "'Syne', sans-serif" }}>{val}%</span>
+      </div>
+      {/* Track */}
+      <div style={{ position: "relative", height: 6, background: "var(--border)", borderRadius: 99 }}>
+        <div style={{
+          position: "absolute", left: 0, top: 0, height: "100%",
+          width: `${val}%`, borderRadius: 99, background: color,
+          boxShadow: `0 0 8px ${color}55`,
+          transition: "width 0.2s ease",
+        }} />
+        <input
+          type="range" min={0} max={100} value={val}
+          onChange={e => onChange(wkey, Number(e.target.value))}
+          style={{
+            position: "absolute", inset: 0, width: "100%", height: "100%",
+            opacity: 0, cursor: "pointer", margin: 0,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ─── RoleForm ───────────────────────────────────────────────────────────────── */
+export default function RoleForm({ initialData, onSubmit, onCancel, loading }) {
+  const [form, setForm] = useState({
+    title:                    initialData?.title || "",
+    description:              initialData?.description || "",
+    required_skills:          initialData?.required_skills || [],
+    experience_min:           initialData?.experience_min ?? 0,
+    experience_max:           initialData?.experience_max ?? 5,
+    required_education:       initialData?.required_education || [],
+    preferred_certifications: initialData?.preferred_certifications || [],
+    openings:                 initialData?.openings ?? 1,
+    weights:                  initialData?.weights || { ...DEFAULT_WEIGHTS },
+  });
+
+  const totalWeight   = Object.values(form.weights).reduce((a, b) => a + b, 0);
+  const weightValid   = totalWeight === 100;
+  const formValid     = form.title.trim() && form.required_skills.length > 0 && weightValid;
+
+  const addTag    = (field, value) => {
+    setForm(p => ({ ...p, [field]: p[field].includes(value) ? p[field] : [...p[field], value] }));
+  };
+  const removeTag = (field, value) => {
+    setForm(p => ({ ...p, [field]: p[field].filter(v => v !== value) }));
+  };
+  const handleWeight = (key, val) => {
+    setForm(p => ({ ...p, weights: { ...p.weights, [key]: val } }));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!formValid) return;
+    onSubmit(form);
+  };
+
+  /* Weight pie donut SVG */
+  const pieParts = (() => {
+    let offset = 0;
+    return Object.entries(form.weights).map(([k, v]) => {
+      const pct = v / 100;
+      const part = { key: k, color: WEIGHT_COLORS[k], offset, pct };
+      offset += pct;
+      return part;
+    });
+  })();
+
+  const r = 32, c = 36, circ = 2 * Math.PI * r;
+
+  return (
+    <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+
+      {/* ── Basic Info ── */}
+      <div style={{
+        padding: "22px", borderRadius: 16,
+        background: "var(--card-hover)", border: "1px solid var(--border)",
+      }}>
+        <SectionHeader icon={Briefcase} title="Basic Information" color="#6366f1" />
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {/* Title */}
+          <div>
+            <label style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.07em", display: "block", marginBottom: 6 }}>
+              Role Title *
+            </label>
+            <input
+              value={form.title}
+              onChange={e => setForm({ ...form, title: e.target.value })}
+              placeholder="e.g. Senior Frontend Developer"
+              required
+              style={{
+                width: "100%", padding: "10px 12px", borderRadius: 10, boxSizing: "border-box",
+                background: "var(--card-bg)", border: `1px solid ${form.title ? "var(--accent)" : "var(--border)"}`,
+                color: "var(--text-primary)", fontSize: 14, fontFamily: "'DM Sans', sans-serif",
+                outline: "none", transition: "border-color 0.2s",
+              }}
+              onFocus={e => e.target.style.borderColor = "var(--accent)"}
+              onBlur={e => e.target.style.borderColor = form.title ? "var(--accent)" : "var(--border)"}
+            />
+          </div>
+
+          {/* Description */}
+          <div>
+            <SectionHeader icon={AlignLeft} title="Description" color="#8b5cf6" subtitle="Optional — shown in role cards" />
+            <textarea
+              value={form.description}
+              onChange={e => setForm({ ...form, description: e.target.value })}
+              placeholder="Brief description of the role and responsibilities…"
+              rows={2}
+              style={{
+                width: "100%", padding: "10px 12px", borderRadius: 10, resize: "vertical", boxSizing: "border-box",
+                background: "var(--card-bg)", border: "1px solid var(--border)",
+                color: "var(--text-primary)", fontSize: 13, fontFamily: "'DM Sans', sans-serif",
+                outline: "none", lineHeight: 1.6,
+              }}
+              onFocus={e => e.target.style.borderColor = "var(--accent)"}
+              onBlur={e => e.target.style.borderColor = "var(--border)"}
+            />
+          </div>
+
+          {/* Openings + Experience */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+            {[
+              { label: "Openings",        field: "openings",       min: 1,  max: 50,  color: "#10b981" },
+              { label: "Min Exp (yrs)",   field: "experience_min", min: 0,  max: 20,  color: "#06b6d4" },
+              { label: "Max Exp (yrs)",   field: "experience_max", min: 0,  max: 30,  color: "#f59e0b" },
+            ].map(({ label, field, min, max, color }) => (
+              <div key={field}>
+                <label style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.07em", display: "block", marginBottom: 6 }}>
+                  {label}
+                </label>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <button type="button" onClick={() => setForm(p => ({ ...p, [field]: Math.max(min, p[field] - 1) }))} style={{
+                    width: 30, height: 30, borderRadius: 8, flexShrink: 0,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    background: "var(--card-bg)", border: "1px solid var(--border)",
+                    color: "var(--text-muted)", cursor: "pointer", fontSize: 16,
+                  }}>−</button>
+                  <div style={{
+                    flex: 1, textAlign: "center", fontSize: 16, fontWeight: 800,
+                    color, fontFamily: "'Syne', sans-serif",
+                  }}>
+                    {form[field]}
+                  </div>
+                  <button type="button" onClick={() => setForm(p => ({ ...p, [field]: Math.min(max, p[field] + 1) }))} style={{
+                    width: 30, height: 30, borderRadius: 8, flexShrink: 0,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    background: "var(--card-bg)", border: "1px solid var(--border)",
+                    color: "var(--text-muted)", cursor: "pointer", fontSize: 16,
+                  }}>+</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* ══════════════════════════════════════════════════════════════ */}
-      {/* STEP 1 — Basics */}
-      {/* ══════════════════════════════════════════════════════════════ */}
-      {step === 1 && (
-        <div className="space-y-4" style={{ animation:"fadeUp 0.25s ease" }}>
-          <div>
-            <label className="form-label">Role Title *</label>
-            <input className="form-input text-base" value={form.title}
-              onChange={e => setForm({...form, title:e.target.value})}
-              placeholder="e.g. Senior React Developer"
-              style={{ fontFamily:"'Outfit',sans-serif", fontWeight:600 }} />
-          </div>
-          <div>
-            <label className="form-label">Description</label>
-            <textarea className="form-input" rows={3} value={form.description}
-              onChange={e => setForm({...form, description:e.target.value})}
-              placeholder="Describe the role, responsibilities, and team culture…" />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="form-label">Min Experience (years)</label>
-              <div className="flex items-center gap-3">
-                <button type="button" onClick={() => setForm(p=>({...p, experience_min:Math.max(0,p.experience_min-1)}))}
-                  className="w-9 h-9 rounded-lg font-bold text-lg flex items-center justify-center transition-all"
-                  style={{ border:"1.5px solid var(--border)", background:"#fff", color:"var(--text-secondary)" }}>−</button>
-                <input type="number" min={0} max={20} className="form-input text-center font-bold text-lg"
-                  value={form.experience_min}
-                  onChange={e => setForm({...form, experience_min:+e.target.value})}
-                  style={{ fontFamily:"'Outfit',sans-serif" }} />
-                <button type="button" onClick={() => setForm(p=>({...p, experience_min:Math.min(20,p.experience_min+1)}))}
-                  className="w-9 h-9 rounded-lg font-bold text-lg flex items-center justify-center transition-all"
-                  style={{ border:"1.5px solid var(--border)", background:"#fff", color:"var(--text-secondary)" }}>+</button>
-              </div>
-            </div>
-            <div>
-              <label className="form-label">Max Experience (years)</label>
-              <div className="flex items-center gap-3">
-                <button type="button" onClick={() => setForm(p=>({...p, experience_max:Math.max(0,p.experience_max-1)}))}
-                  className="w-9 h-9 rounded-lg font-bold text-lg flex items-center justify-center transition-all"
-                  style={{ border:"1.5px solid var(--border)", background:"#fff", color:"var(--text-secondary)" }}>−</button>
-                <input type="number" min={0} max={30} className="form-input text-center font-bold text-lg"
-                  value={form.experience_max}
-                  onChange={e => setForm({...form, experience_max:+e.target.value})}
-                  style={{ fontFamily:"'Outfit',sans-serif" }} />
-                <button type="button" onClick={() => setForm(p=>({...p, experience_max:Math.min(30,p.experience_max+1)}))}
-                  className="w-9 h-9 rounded-lg font-bold text-lg flex items-center justify-center transition-all"
-                  style={{ border:"1.5px solid var(--border)", background:"#fff", color:"var(--text-secondary)" }}>+</button>
-              </div>
-            </div>
-          </div>
-          <div>
-            <label className="form-label">Number of Openings</label>
-            <div className="flex items-center gap-3">
-              {[1,2,3,4,5,10].map(n => (
-                <button key={n} type="button" onClick={() => setForm({...form, openings:n})}
-                  className="w-10 h-10 rounded-xl font-bold text-sm transition-all"
-                  style={{
-                    fontFamily:"'Outfit',sans-serif",
-                    background: form.openings===n ? "var(--accent-gradient)" : "#fff",
-                    color:      form.openings===n ? "#fff" : "var(--text-secondary)",
-                    border:     form.openings===n ? "none"  : "1.5px solid var(--border)",
-                    boxShadow:  form.openings===n ? "0 2px 8px rgba(99,102,241,0.35)" : "none",
-                  }}>
-                  {n}
-                </button>
+      {/* ── Tags ── */}
+      <div style={{
+        padding: "22px", borderRadius: 16,
+        background: "var(--card-hover)", border: "1px solid var(--border)",
+        display: "flex", flexDirection: "column", gap: 22,
+      }}>
+        <TagInput
+          label="Required Skills *" icon={Code2} iconColor="#6366f1"
+          field="required_skills" values={form.required_skills}
+          suggestions={SKILL_SUGGESTIONS} onAdd={addTag} onRemove={removeTag}
+          badgeClass="skill-blue" placeholder="Type skill and press Enter or pick below…"
+        />
+        <div style={{ height: 1, background: "var(--border)" }} />
+        <TagInput
+          label="Required Education" icon={GraduationCap} iconColor="#10b981"
+          field="required_education" values={form.required_education}
+          suggestions={EDU_SUGGESTIONS} onAdd={addTag} onRemove={removeTag}
+          badgeClass="skill-green" placeholder="e.g. B.Tech, M.Tech…"
+        />
+        <div style={{ height: 1, background: "var(--border)" }} />
+        <TagInput
+          label="Preferred Certifications" icon={Award} iconColor="#f59e0b"
+          field="preferred_certifications" values={form.preferred_certifications}
+          suggestions={CERT_SUGGESTIONS} onAdd={addTag} onRemove={removeTag}
+          badgeClass="skill-orange" placeholder="e.g. AWS Certified Developer…"
+        />
+      </div>
+
+      {/* ── Weights ── */}
+      <div style={{ padding: "22px", borderRadius: 16, background: "var(--card-hover)", border: "1px solid var(--border)" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 20, gap: 16 }}>
+          <SectionHeader icon={Sliders} title="Matching Weights" color="#8b5cf6" subtitle="Controls how each factor is scored — must total 100%" />
+
+          {/* Donut total gauge */}
+          <div style={{ textAlign: "center", flexShrink: 0 }}>
+            <svg width={72} height={72} viewBox={`0 0 ${c * 2} ${c * 2}`}>
+              {pieParts.map(({ key, color, offset, pct }) => (
+                <circle
+                  key={key}
+                  cx={c} cy={c} r={r}
+                  fill="none" stroke={color} strokeWidth={7}
+                  strokeDasharray={`${pct * circ} ${circ}`}
+                  strokeDashoffset={-offset * circ}
+                  strokeLinecap="butt"
+                  style={{ transition: "stroke-dasharray 0.3s ease" }}
+                  transform={`rotate(-90 ${c} ${c})`}
+                />
               ))}
-              <input type="number" min={1} value={form.openings}
-                onChange={e => setForm({...form, openings:+e.target.value})}
-                className="form-input w-20 text-center font-bold"
-                style={{ fontFamily:"'Outfit',sans-serif" }}
-                placeholder="Custom" />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════ */}
-      {/* STEP 2 — Skills */}
-      {/* ══════════════════════════════════════════════════════════════ */}
-      {step === 2 && (
-        <div className="space-y-4" style={{ animation:"fadeUp 0.25s ease" }}>
-          {/* Skill domain tabs */}
-          <div>
-            <label className="form-label">Pick skills from a domain</label>
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              {Object.keys(PRESET_SKILLS).map(tab => (
-                <button key={tab} type="button" onClick={() => setSkillTab(tab)}
-                  className="text-xs font-bold px-3 py-1.5 rounded-full transition-all"
-                  style={{
-                    fontFamily:"'Outfit',sans-serif",
-                    background: skillTab===tab ? "var(--accent-gradient)" : "#fff",
-                    color:      skillTab===tab ? "#fff" : "var(--text-secondary)",
-                    border:     skillTab===tab ? "none" : "1.5px solid var(--border)",
-                    boxShadow:  skillTab===tab ? "0 2px 8px rgba(99,102,241,0.3)" : "none",
-                  }}>
-                  {tab}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-1.5 p-3 rounded-xl min-h-[56px]"
-                 style={{ background:"var(--page-bg)", border:"1.5px solid var(--border)" }}>
-              {PRESET_SKILLS[skillTab].map(s => (
-                <SkillChip key={s} skill={s}
-                  selected={form.required_skills.includes(s)}
-                  onClick={v => toggleItem("required_skills", v)} />
-              ))}
-            </div>
-          </div>
-
-          {/* Custom skill input */}
-          <div>
-            <label className="form-label">Or type a custom skill</label>
-            <div className="flex gap-2">
-              <input className="form-input flex-1" value={customSkill}
-                onChange={e => setCustomSkill(e.target.value)}
-                onKeyDown={e => e.key==="Enter" && (e.preventDefault(), addCustom("required_skills",customSkill,setCustomSkill))}
-                placeholder="Type skill name and press Enter…" />
-              <button type="button"
-                onClick={() => addCustom("required_skills",customSkill,setCustomSkill)}
-                className="btn-secondary px-3">
-                <Plus size={16} />
-              </button>
-            </div>
-          </div>
-
-          {/* Selected skills */}
-          {form.required_skills.length > 0 && (
-            <div>
-              <label className="form-label">
-                Selected skills ({form.required_skills.length})
-              </label>
-              <div className="flex flex-wrap gap-1.5 p-3 rounded-xl"
-                   style={{ background:"var(--accent-light)", border:"1.5px dashed #c7d2fe", minHeight:44 }}>
-                {form.required_skills.map(s => (
-                  <span key={s} className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-full"
-                        style={{ background:"#fff", color:"var(--accent)", border:"1.5px solid #c7d2fe",
-                                 fontFamily:"'Outfit',sans-serif" }}>
-                    {s}
-                    <button type="button" onClick={() => toggleItem("required_skills", s)}
-                      className="w-3.5 h-3.5 rounded-full flex items-center justify-center transition-colors hover:bg-red-100"
-                      style={{ color:"#e11d48" }}>
-                      <X size={9} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════ */}
-      {/* STEP 3 — Education & Certs */}
-      {/* ══════════════════════════════════════════════════════════════ */}
-      {step === 3 && (
-        <div className="space-y-5" style={{ animation:"fadeUp 0.25s ease" }}>
-          <div>
-            <label className="form-label">Required Education (select all that apply)</label>
-            <div className="flex flex-wrap gap-2 p-3 rounded-xl"
-                 style={{ background:"var(--page-bg)", border:"1.5px solid var(--border)" }}>
-              {PRESET_EDUCATION.map(e => (
-                <button key={e} type="button" onClick={() => toggleItem("required_education", e)}
-                  className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full transition-all"
-                  style={{
-                    fontFamily:"'Outfit',sans-serif",
-                    background: form.required_education.includes(e) ? "#f0fdf4" : "#fff",
-                    color:      form.required_education.includes(e) ? "#15803d" : "var(--text-secondary)",
-                    border:     form.required_education.includes(e) ? "1.5px solid #bbf7d0" : "1.5px solid var(--border)",
-                    boxShadow:  form.required_education.includes(e) ? "0 1px 4px rgba(22,163,74,0.2)" : "none",
-                  }}>
-                  {form.required_education.includes(e) ? <Check size={10}/> : <Plus size={10}/>}
-                  {e}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="form-label">
-              Preferred Certifications
-              <span className="ml-2 font-normal" style={{ color:"var(--text-placeholder)", fontSize:11 }}>
-                (optional — used as bonus score)
-              </span>
-            </label>
-            <div className="flex gap-2 mb-2">
-              <input className="form-input flex-1" value={customCert}
-                onChange={e => setCustomCert(e.target.value)}
-                onKeyDown={e => e.key==="Enter" && (e.preventDefault(), addCustom("preferred_certifications",customCert,setCustomCert))}
-                placeholder="e.g. AWS Solutions Architect, CKA…" />
-              <button type="button"
-                onClick={() => addCustom("preferred_certifications",customCert,setCustomCert)}
-                className="btn-secondary px-3">
-                <Plus size={16}/>
-              </button>
-            </div>
-            {form.preferred_certifications.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 p-3 rounded-xl"
-                   style={{ background:"#fffbeb", border:"1.5px dashed #fde68a" }}>
-                {form.preferred_certifications.map(c => (
-                  <span key={c} className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-full"
-                        style={{ background:"#fff", color:"#b45309", border:"1.5px solid #fde68a",
-                                 fontFamily:"'Outfit',sans-serif" }}>
-                    🏅 {c}
-                    <button type="button" onClick={() => toggleItem("preferred_certifications",c)}
-                      className="hover:opacity-70"><X size={9}/></button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════ */}
-      {/* STEP 4 — Weights */}
-      {/* ══════════════════════════════════════════════════════════════ */}
-      {step === 4 && (
-        <div className="space-y-3" style={{ animation:"fadeUp 0.25s ease" }}>
-          {/* Total indicator */}
-          <div className="flex items-center justify-between mb-1">
-            <p className="text-xs" style={{ color:"var(--text-muted)" }}>
-              Adjust sliders so weights add up to exactly 100
+              <text x={c} y={c + 1} textAnchor="middle" dominantBaseline="middle"
+                style={{ fontSize: 12, fontWeight: 900, fill: weightValid ? "#22c55e" : "#ef4444", fontFamily: "Syne, sans-serif" }}>
+                {totalWeight}
+              </text>
+            </svg>
+            <p style={{ fontSize: 10, color: weightValid ? "#22c55e" : "#ef4444", margin: 0, fontWeight: 600 }}>
+              {weightValid ? "✓ Valid" : "≠ 100"}
             </p>
-            <div className="flex items-center gap-2">
-              <div className="h-2 rounded-full overflow-hidden w-24"
-                   style={{ background:"var(--border)" }}>
-                <div style={{
-                  height:"100%", borderRadius:99,
-                  width:`${Math.min(totalWeight,100)}%`,
-                  background: weightsOk ? "linear-gradient(90deg,#22c55e,#16a34a)"
-                            : totalWeight > 100 ? "linear-gradient(90deg,#f59e0b,#ef4444)"
-                            : "linear-gradient(90deg,#6366f1,#8b5cf6)",
-                  transition:"width 0.3s ease, background 0.3s ease",
-                }}/>
-              </div>
-              <span className="text-sm font-extrabold"
-                    style={{ fontFamily:"'Outfit',sans-serif",
-                             color: weightsOk ? "#059669" : totalWeight > 100 ? "#e11d48" : "var(--accent)" }}>
-                {totalWeight}/100
-              </span>
-              {weightsOk && <Check size={14} style={{ color:"#059669" }}/>}
-            </div>
           </div>
-
-          {/* Quick presets */}
-          <div className="flex gap-2 mb-2">
-            {[
-              { label:"Skills-first",  w:{ skill:50, experience:15, project:15, education:10, certification:10 } },
-              { label:"Experience-first", w:{ skill:30, experience:35, project:15, education:10, certification:10 } },
-              { label:"Balanced",      w:{ skill:35, experience:25, project:20, education:10, certification:10 } },
-            ].map(p => (
-              <button key={p.label} type="button" onClick={() => setForm(f=>({...f, weights:p.w}))}
-                className="text-xs font-bold px-3 py-1.5 rounded-full transition-all"
-                style={{ fontFamily:"'Outfit',sans-serif", background:"#fff",
-                         color:"var(--accent)", border:"1.5px solid #c7d2fe" }}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="rounded-xl overflow-hidden" style={{ border:"1.5px solid var(--border)" }}>
-            {Object.entries(form.weights).map(([k,v], i) => (
-              <div key={k} style={{ borderBottom: i < 4 ? "1px solid var(--border)" : "none" }}>
-                <WeightRow wKey={k} val={v} onChange={handleWeight} total={totalWeight} />
-              </div>
-            ))}
-          </div>
-
-          {!weightsOk && (
-            <p className="text-xs text-center font-semibold" style={{ color:"#e11d48" }}>
-              ⚠️ Weights total {totalWeight} — please adjust to reach exactly 100
-            </p>
-          )}
         </div>
-      )}
 
-      {/* ── Navigation buttons ── */}
-      <div className="flex gap-3 mt-6 pt-4" style={{ borderTop:"1.5px solid var(--border-subtle)" }}>
-        {onCancel && step === 1 && (
-          <button type="button" onClick={onCancel} className="btn-secondary flex-1">Cancel</button>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
+          {Object.entries(form.weights).map(([k, v]) => (
+            <WeightSlider key={k} wkey={k} val={v} onChange={handleWeight} />
+          ))}
+        </div>
+
+        {!weightValid && (
+          <div style={{
+            display: "flex", alignItems: "center", gap: 7, marginTop: 12,
+            padding: "8px 12px", borderRadius: 10,
+            background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)",
+          }}>
+            <AlertCircle size={13} style={{ color: "#ef4444" }} />
+            <span style={{ fontSize: 12, color: "#ef4444" }}>
+              Weights total {totalWeight}% — adjust sliders to reach exactly 100%
+            </span>
+          </div>
         )}
-        {step > 1 && (
-          <button type="button" onClick={() => setStep(s=>s-1)} className="btn-secondary flex-1">
-            ← Back
-          </button>
-        )}
-        <button type="button" onClick={handleSubmit}
-          disabled={!canNext() || (step===4 && loading)}
-          className="btn-primary flex-1 disabled:opacity-40">
-          {loading && step === 4
-            ? <><Loader2 size={14} className="animate-spin"/> Saving…</>
-            : step < 4
-              ? <>Next →</>
-              : initialData ? "✓ Update Role" : "✓ Create Role"
+      </div>
+
+      {/* ── Actions ── */}
+      <div style={{ display: "flex", gap: 10 }}>
+        <button
+          type="submit"
+          disabled={loading || !formValid}
+          style={{
+            flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+            padding: "13px", borderRadius: 12,
+            background: formValid ? "var(--accent-gradient)" : "var(--border)",
+            border: "none", color: formValid ? "#fff" : "var(--text-muted)",
+            fontSize: 14, fontWeight: 700, cursor: formValid ? "pointer" : "not-allowed",
+            fontFamily: "'Syne', sans-serif",
+            opacity: loading ? 0.7 : 1,
+            boxShadow: formValid ? "0 4px 16px var(--accent-glow)" : "none",
+            transition: "all 0.2s",
+          }}
+        >
+          {loading
+            ? <><div style={{ width: 14, height: 14, border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} /> Saving…</>
+            : <><Check size={15} /> {initialData ? "Update Role" : "Create Role"}</>
           }
         </button>
-      </div>
 
-      <style>{`
-        @keyframes fadeUp {
-          from { opacity:0; transform:translateY(8px); }
-          to   { opacity:1; transform:translateY(0); }
-        }
-        @keyframes spin { to { transform:rotate(360deg); } }
-        .animate-spin { animation: spin 0.7s linear infinite; }
-      `}</style>
-    </div>
+        {onCancel && (
+          <button
+            type="button" onClick={onCancel}
+            style={{
+              flex: 1, padding: "13px", borderRadius: 12,
+              background: "var(--card-hover)", border: "1px solid var(--border)",
+              color: "var(--text-secondary)", fontSize: 14, fontWeight: 600, cursor: "pointer",
+              fontFamily: "'Syne', sans-serif", transition: "all 0.15s",
+            }}
+            onMouseEnter={e => e.currentTarget.style.borderColor = "var(--accent)"}
+            onMouseLeave={e => e.currentTarget.style.borderColor = "var(--border)"}
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+      <style>{`@keyframes spin { to { transform:rotate(360deg); } }`}</style>
+    </form>
   );
 }
