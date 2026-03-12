@@ -309,25 +309,4 @@ From the **Matching** page, click **Export CSV** after running a match to downlo
 
 ---
 
-## 🔒 Environment Variables
 
-```env
-MONGO_URI=mongodb://localhost:27017/talent_matching
-VITE_API_URL=http://localhost:5000/api
-```
-
----
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/my-feature`
-3. Commit changes: `git commit -m 'Add feature'`
-4. Push: `git push origin feature/my-feature`
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-MIT License — free to use, modify, and distribute.
